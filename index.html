@@ -5174,6 +5174,92 @@ function v36K(k,m){if(!v36Ice(m)||!IMG[k])return k;const ki=k+'_i36';if(IMG[ki])
   const c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d');x.drawImage(src,0,0);
   try{const d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){if(!p[i+3])continue;const [H,S,L]=v36Hsl(p[i],p[i+1],p[i+2]);if(S<.15)continue;const o=v36Rgb(.57,Math.max(S,.6),L);p[i]=o[0];p[i+1]=o[1];p[i+2]=o[2]}x.putImageData(d,0,0)}catch(e){return k}
   IMG[ki]=c;return ki}
+</script><script>
+// v37(총괄, 시안): 장비 탭에서 칸을 누르면 그 자리에 낀 장비의 자세한 정보를 바로 보여 준다(아래 비교 버튼을 누르지 않아도). 사용자 2026-11-29 요청
+(function(){if(typeof tabEquip22!=='function')return;const base=tabEquip22;
+tabEquip22=function(){let h=base.apply(this,arguments);if(!eqSel)return h;const cur=S.eq[eqSel],s0=SLOTS.find(s=>s.k===eqSel);
+  let c;if(!cur)c=`<div class="u34card v37"><div class="hd"><div><h2>${s0?s0.n:''} 칸이 비어 있어요</h2><p>아래 가진 장비에서 골라 장착할 수 있어요</p></div></div></div>`;
+  else{const R=itemRows(cur),set=cur.ci!=null&&ITEMS[cur.ci].set;
+    c=`<div class="u34card v37"><div class="hd">${u34Slot(cur,{sz:54})}<div><h2 class="g${cur.g}">${itemName(cur)}${cur.up?' +'+cur.up:''}</h2><p>장착 중 · ${s0?s0.n:TYPES[cur.type].n} · ${gradeName(cur)}등급</p></div></div><table>`;
+    for(const r of R)c+=`<tr><td>${r.n}</td><td class="v">${r.txt||fmt(r.v)}</td><td class="d"></td></tr>`;
+    c+=`</table>${set?`<div class="cmpn">${regionData(set).set} 세트</div>`:''}<div class="cmpn">아래에서 바꿀 장비를 누르면 지금 장비와 비교해 줘요</div></div>`}
+  const at=h.indexOf('<div class="u34sum">');return at<0?h+c:h.slice(0,at)+c+h.slice(at)};
+})();
+</script><script>
+// v37(총괄, 사용자 2026-11-29 승인 "전부다 넣어줘"): 스탯 자동 분배 프리셋 1~6, 장비 프리셋 1~6(한 벌 저장·바꿔 끼기)
+// 시안 game-prototype/v37/presets.html. 스탯 4개(공격·체력·민첩·행운)는 원래 있던 S.sp를 그대로 쓰고, 자동으로 찍는 비율만 고른다
+'use strict';
+const SP37_K=['atk','hp','agi','luk'],SP37_CAP={agi:600,luk:500}; // 민첩 600(더블 히트 끝), 행운 500(드랍률 끝)을 넘으면 그 스탯엔 안 찍는다
+function sp37(){if(!Array.isArray(S.spPre)||S.spPre.length!==6)S.spPre=[0,1,2,3,4,5].map(i=>({n:'프리셋 '+(i+1),r:[25,25,25,25]}));
+  for(let i=0;i<6;i++){const p=S.spPre[i]||{};let r=Array.isArray(p.r)&&p.r.length===4?p.r.map(v=>Math.max(0,Math.min(100,Math.round((+v||0)/5)*5))):[25,25,25,25];
+    if(r.reduce((a,b)=>a+b,0)!==100)r=[25,25,25,25];S.spPre[i]={n:String(p.n||('프리셋 '+(i+1))).slice(0,8),r}}
+  if(!(S.spSel>=0&&S.spSel<6))S.spSel=0;return S.spPre[S.spSel]}
+// 비율대로 나누기: 지금까지 찍은 것 + 남은 포인트를 합친 총량에서 각 스탯이 받아야 할 몫에 가장 모자란 스탯부터 하나씩(끝수는 다음 레벨에 자연히 채워진다)
+autoDistribute=function(){const f=freePts();if(f<=0)return 0;const P=sp37(),sp=S.sp;let tot=SP37_K.reduce((a,k)=>a+(sp[k]||0),0),n=0;
+  const ok=k=>P.r[SP37_K.indexOf(k)]>0&&!(SP37_CAP[k]&&(sp[k]||0)>=SP37_CAP[k]);
+  const live=()=>SP37_K.filter(ok);
+  for(;n<f;n++){let L=live();if(!L.length)L=['atk','hp'];const rs=L.reduce((a,k)=>a+(P.r[SP37_K.indexOf(k)]||1),0);tot++;
+    let best=L[0],bd=-1e9;for(const k of L){const d=tot*(P.r[SP37_K.indexOf(k)]||1)/rs-(sp[k]||0);if(d>bd){bd=d;best=k}}sp[best]=(sp[best]||0)+1}
+  recalc();save();return f};
+function sp37Pick(i){S.spSel=i;S.sp={};autoDistribute();recalc();save();dirty=true}
+function sp37Step(j,d){const P=sp37(),R=P.r,nv=Math.max(0,Math.min(100,R[j]+d));let diff=nv-R[j];if(!diff)return;R[j]=nv;
+  const o=[0,1,2,3].filter(x=>x!==j);let k=0,g=0;while(diff&&g++<200){const x=o[k++%3];if(diff>0&&R[x]>0){R[x]-=5;diff-=5}else if(diff<0&&R[x]<100){R[x]+=5;diff+=5}}
+  S.sp={};autoDistribute();recalc();save();dirty=true}
+const SP37_C=['#ff7a59','#5bd18b','#58b7ff','#c58cff'];
+function tabStat37(){const P=sp37(),f=freePts(),c=CLASSES[S.cls||0],esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+  let h=`<div class="note" style="margin-bottom:8px">레벨이 오를 때마다 스탯 포인트를 받아요. 남은 포인트 <b class="num" style="color:var(--accent);font-size:16px">${fmt(f)}</b></div>
+  <div class="p37s">${S.spPre.map((p,i)=>`<button data-sp37="${i}" class="${i===S.spSel?'on':''}"><b>${i+1}</b><span id="sp37n${i}">${esc(p.n)}</span></button>`).join('')}</div>
+  <div class="p37name"><input id="sp37in" maxlength="8" value="${esc(P.n)}" aria-label="프리셋 이름"><span>이름 바꾸기</span></div><div class="list">`;
+  STATDEF.forEach((s,i)=>{const j=SP37_K.indexOf(s.k),v=S.sp[s.k]||0,r=P.r[j];
+    h+=`<div class="sprow" style="display:block"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><div class="t" style="font-weight:700;color:${SP37_C[j]}">${s.n} <span class="num" style="color:var(--text)">${fmt(v)}</span></div><div class="s" style="font-size:11px;color:var(--dim)">${s.d(v,c)}</div></div>
+      <div class="p37c"><button data-sp37s="${j}" data-d="-5" ${r<=0?'disabled':''} aria-label="${s.n} 비율 내리기">−</button><b class="num">${r}%</b><button data-sp37s="${j}" data-d="5" ${r>=100?'disabled':''} aria-label="${s.n} 비율 올리기">+</button></div></div>
+      <div class="p37bar"><i style="width:${r}%;background:${SP37_C[j]}"></i></div>
+      ${S.opt.autoSp?'':`<div class="acts" style="margin-top:6px"><button data-sp="${s.k}" data-n="1" ${f?'':'disabled'}>+1</button><button data-sp="${s.k}" data-n="10" ${f>=10?'':'disabled'}>+10</button><button data-sp="${s.k}" data-n="all" ${f?'':'disabled'}>전부</button></div>`}</div>`});
+  h+=`</div><div style="display:flex;gap:6px;margin-top:8px"><button class="main" id="autoSp" style="flex:1" ${f||!S.opt.autoSp?'':'disabled'}>${S.opt.autoSp?'자동 분배 켜짐 ✓':'자동 분배 켜기'}</button><button id="resetSp" style="flex:1">다시 나누기</button></div>
+  <div class="u34note" style="margin-top:8px">번호를 누르면 찍은 포인트를 그 비율로 바로 다시 나눠요(공짜). 비율을 바꿔도 바로 다시 나눠요.</div>`;
+  return h}
+{const _t=uiTab22;uiTab22=function(t){if(t==='stat')return tabStat37();return _t.apply(this,arguments)}}
+
+// ---------- 장비 프리셋 ----------
+function eq37(){if(!Array.isArray(S.eqPre)||S.eqPre.length!==6)S.eqPre=[0,1,2,3,4,5].map(i=>({n:'프리셋 '+(i+1),ids:null}));
+  for(let i=0;i<6;i++){const p=S.eqPre[i]||{},ids={};if(p.ids&&typeof p.ids==='object')for(const sl of SLOTS){const v=p.ids[sl.k];if(Number.isInteger(v))ids[sl.k]=v}
+    S.eqPre[i]={n:String(p.n||('프리셋 '+(i+1))).slice(0,8),ids:Object.keys(ids).length?ids:null}}
+  if(!(S.eqSel37>=0&&S.eqSel37<6))S.eqSel37=0;if(S.eqLink37==null)S.eqLink37=1;return S.eqPre[S.eqSel37]}
+const eq37Ids=()=>{const s=new Set();for(const p of eq37()&&S.eqPre)if(p.ids)for(const k in p.ids)s.add(p.ids[k]);return s};
+function eq37Save(){const P=eq37(),ids={};for(const sl of SLOTS)if(S.eq[sl.k])ids[sl.k]=S.eq[sl.k].id;P.ids=Object.keys(ids).length?ids:null;save();dirty=true;
+  toast(`지금 낀 장비 ${Object.keys(ids).length}개를 「${P.n}」에 저장했어요`,'var(--accent)')}
+function eq37Wear(){const P=eq37();if(!P.ids)return;const want={};let miss=0;
+  for(const sl of SLOTS){const id=P.ids[sl.k];if(id==null)continue;const it=findItem(id);if(it)want[sl.k]=it;else miss++}
+  const tgt=new Set(Object.values(want));
+  for(const sl of SLOTS){const cur=S.eq[sl.k];if(cur&&tgt.has(cur)&&want[sl.k]!==cur){S.eq[sl.k]=null;S.bag.unshift(cur)}} // 다른 칸에 끼고 있던 것(반지 1·2 등)은 먼저 뺀다
+  for(const sl of SLOTS){const it=want[sl.k];if(it&&S.eq[sl.k]!==it)equip(it,sl.k)}
+  let msg=`「${P.n}」 장비로 바꿔 꼈어요`;if(S.eqLink37){S.spSel=S.eqSel37;S.sp={};autoDistribute();msg+=`<br>스탯도 ${S.eqSel37+1}번 「${sp37().n}」으로`}
+  if(miss)msg+=`<br>없어진 장비 ${miss}개(분해·합성)는 그 칸을 그대로 뒀어요`;
+  recalc();heroHp=Math.min(heroHp,ST.hp);save();dirty=true;toast(msg,'var(--accent)')}
+{const _e=tabEquip22;tabEquip22=function(){const h=_e.apply(this,arguments),P=eq37(),esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+  const n=P.ids?Object.keys(P.ids).length:0;
+  const top=`<div class="p37s">${S.eqPre.map((p,i)=>`<button data-eq37="${i}" class="${i===S.eqSel37?'on':''}"><b>${i+1}</b><span id="eq37n${i}">${esc(p.n)}</span></button>`).join('')}</div>
+   <div class="p37name"><input id="eq37in" maxlength="8" value="${esc(P.n)}" aria-label="장비 프리셋 이름"><span>${n?`저장된 장비 ${n}개`:'비어 있어요'}</span></div>
+   <div style="display:flex;gap:6px;margin-bottom:6px"><button data-eq37a="save" style="flex:1">지금 장비 저장</button><button class="main" data-eq37a="wear" style="flex:1" ${n?'':'disabled'}>이 장비로 바꿔 끼기</button></div>
+   <label class="p37chk"><input type="checkbox" id="eq37link" ${S.eqLink37?'checked':''}> 바꿔 낄 때 같은 번호 스탯 프리셋도 같이</label>`;
+  const at=h.indexOf('<div class="u34board">');return at<0?top+h:h.slice(0,at)+top+h.slice(at)}}
+// 프리셋에 든 장비는 분해·합성 재료로 쓰지 않는다(잠금처럼)
+{const _d=dismantle;dismantle=function(it){if(it&&eq37Ids().has(it.id)){toast('장비 프리셋에 저장된 장비라 분해하지 않았어요<br>프리셋에서 빼면 분해할 수 있어요','var(--dim)');return}return _d.apply(this,arguments)}}
+{const _r=synReal;synReal=function(){const s=eq37Ids();return _r.apply(this,arguments).filter(it=>!s.has(it.id))}}
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-sp37],[data-sp37s],[data-eq37],[data-eq37a]');if(!b||b.disabled)return;e.stopPropagation();
+  if(b.dataset.sp37!=null)sp37Pick(+b.dataset.sp37);
+  else if(b.dataset.sp37s!=null)sp37Step(+b.dataset.sp37s,+b.dataset.d);
+  else if(b.dataset.eq37!=null){S.eqSel37=+b.dataset.eq37;save();dirty=true}
+  else if(b.dataset.eq37a==='save')eq37Save();
+  else if(b.dataset.eq37a==='wear')eq37Wear()},true);
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='sp37in'){const P=sp37();P.n=t.value.slice(0,8)||('프리셋 '+(S.spSel+1));const l=document.getElementById('sp37n'+S.spSel);if(l)l.textContent=P.n}
+  if(t.id==='eq37in'){const P=eq37();P.n=t.value.slice(0,8)||('프리셋 '+(S.eqSel37+1));const l=document.getElementById('eq37n'+S.eqSel37);if(l)l.textContent=P.n}},true);
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='sp37in'||t.id==='eq37in')save();if(t.id==='eq37link'){S.eqLink37=t.checked?1:0;save()}},true);
+{const st=document.createElement('style');st.textContent=`.p37s{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:6px}.p37s button{padding:5px 1px;font-size:10.5px;line-height:1.2;min-width:0;overflow:hidden}.p37s button b{display:block;font-size:14px}.p37s button span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.p37s button.on{border-color:var(--accent);color:var(--accent)}
+.p37name{display:flex;gap:6px;align-items:center;margin-bottom:8px}.p37name input{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--line,#3a3448);border-radius:8px;color:var(--text);font:inherit;font-size:16px;padding:6px 10px}.p37name span{font-size:11px;color:var(--dim);white-space:nowrap}
+.p37c{display:flex;align-items:center;gap:4px}.p37c button{width:38px;height:34px;padding:0;font-size:17px}.p37c b{min-width:44px;text-align:center}.p37bar{height:5px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden;margin-top:6px}.p37bar i{display:block;height:100%}
+.p37chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);margin-bottom:8px}`;document.head.appendChild(st)}
 </script>
 <script>
 // 자동 생성(tools/pw_pack.py). Pixelwright 무료 팩 그림: 게임 안에서만 쓰기, 파일 재배포·AI 학습 금지
@@ -5567,6 +5653,12 @@ for(const [R,bi,src,t] of V36_B){const Z=ZONES[R],k=art(src,t);if(!Z||!k)continu
 // 드롭 아이템 이름도 바뀐 몹에 맞게(사용자 2026-11-29). [도감 번호, 옛 이름, 새 이름] 옛 이름이 맞을 때만 바꾼다
 const V36_IT=[[51,"그림자 발싸개","역병 늑대 발싸개"],[52,"어둠 이빨 반지","썩은 송곳니 반지"],[57,"웃는 인형 목도리","버섯 포자 목도리"],[58,"실밥","썩은 포자"],[59,"녹은 촛농 로브","곰팡이 로브"],[60,"보라 불꽃 가락지","독버섯 가락지"],[81,"바람 하의","눈보라 하의"],[82,"회오리 두건","서리 회오리 두건"],[90,"해골 흉갑","얼어붙은 뼈 흉갑"],[91,"뼈 각반","서리 뼈 각반"],[92,"광전사 송곳니 망토","오우거 털 망토"],[93,"뼈 장식 각반","얼음 엄니 각반"],[94,"유령 수의 망토","눈보라 수의 망토"],[95,"속삭임 귀걸이","서리 속삭임 귀걸이"],[96,"그림자 발톱 로브","살쾡이 털 로브"],[97,"검은 털 가락지","서리 발톱 가락지"],[98,"황소 뿔 귀고리","얼음 뿔 귀고리"],[99,"미궁 도끼 귀걸이","서리 도끼 귀걸이"],[105,"녹슨 철 가락지","얼어붙은 철 가락지"],[106,"빈 투구 하의","서리 갑옷 하의"],[107,"비단 저주 귀걸이","얼음 비단 귀걸이"],[108,"눈물 진주 흉갑","얼어붙은 눈물 흉갑"],[109,"망령의","서리 망령의"],[110,"망령 기사 철장화","서리 기사 철장화"],[111,"거울 조각 반지","얼음 거울 반지"],[112,"은 거울 목도리","서리 거울 목도리"],[113,"핏빛 목걸이","근위병 서리 목걸이"],[114,"귀족의 연미복","서리성 근위 흉갑"],[115,"미믹 이빨 부적","얼음 결정 부적"],[116,"밤 그림자 부츠","결정 조각 부츠"],[122,"왕실 날개 펜던트","서리 정령 펜던트"],[123,"핏빛 부리 망토","얼음 뿔 망토"],[124,"광대 방울 모자","처형인 두건"],[125,"부서진 문장 귀걸이","얼어붙은 도끼 귀걸이"],[126,"그림자 홀 흉갑","얼어붙은 홀 흉갑"],[127,"검은 비단 신발","서리 비단 신발"],[128,"사자 갈기 바지","서리 갈기 바지"],[129,"키메라 꼬리 부적","키메라 얼음 꼬리 부적"],[130,"천 개의 눈 투구","왕실 기사 투구"],[131,"응시의 목걸이","서리 문장 목걸이"],[132,"암살자 두건","백곰 털 두건"],[133,"소리 없는 흉갑","백곰 가죽 흉갑"],[223,"수정 가시 건틀릿","불개 발톱 건틀릿"],[224,"고슴 털 귀걸이","불개 털 귀걸이"],[234,"혜성 깃 조끼","잿불 깃 조끼"],[235,"매 발톱 장화","불새 발톱 장화"],[236,"운석 핵 외투","재 골렘 외투"],[237,"균열 돌 펜던트","잿돌 펜던트"],[238,"별빛 뿔 반지","잿불 뿔 반지"],[239,"사슴 가죽 조끼","불탄 사슴 가죽 조끼"],[240,"별가루 부츠","불티 부츠"],[241,"반짝 바지","불티 바지"],[255,"성운 핵 목도리","지옥불 목도리"],[256,"빛무리 장갑","지옥불 장갑"],[257,"성운 투구","비룡 투구"],[258,"별빛 지느러미 조끼","용암 비늘 조끼"],[318,"중력 젤리 바지","그림자 젤리 바지"],[319,"눌린 건틀릿","그림자 건틀릿"],[326,"특이점 왕관","그림자 소용돌이 왕관"],[327,"소용돌이 귀걸이","그림자 정령 귀걸이"],[328,"빛 주먹 부츠","타락한 성기사 부츠"],[329,"태양 핵","타락한 성기사의"]];
 for(const [ci,o,n] of V36_IT)if(ITEMS[ci]&&ITEMS[ci].n===o)ITEMS[ci].n=n;
+// 아이템 전용 아이콘(PWB.items)은 대륙 개편 전 도감 번호로 그려져 있다 → 새 번호로 옮겨 단다(사용자 2026-11-29: 이름과 그림이 따로 놂)
+if(typeof PWB!=='undefined'&&PWB.items&&typeof Z33_MAP!=='undefined'&&Z33_MAP.ci){for(const k in SPRITES)if(/^ic\d+$/.test(k))delete SPRITES[k];
+  for(const o in PWB.items){const n=Z33_MAP.ci[o];if(n!=null&&n>=0)SPRITES['ic'+n]=PWB.items[o]}}
+// 2대륙에서 이름을 얼음 몹에 맞춘 아이템은 아이콘도 얼음빛으로 물들인다(모양은 그대로)
+{const tI=tf('i');for(const [ci] of V36_IT){if(ci<88||ci>141)continue;const k='ic'+ci,src=SPRITES[k];if(!src)continue;const im=new Image();
+  im.onload=()=>{try{const cv=pwRecolor(im,tI);SPRITES[k]=cv.toDataURL();if(typeof IMG!=='undefined')IMG[k]=cv}catch(e){}};im.src=src}}
 })();
 </script><script>
 // 게임 루프와 시작
