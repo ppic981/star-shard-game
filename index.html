@@ -640,6 +640,7 @@ const STD_SET0=[1,1,1.1,1.15], STD_SETN=[1.2,1.2,1.25,1.3];
 const MX_NEED=[20,35,60,100,160,250,400];
 const REBIRTH_B=0; // v22: 환생 보너스(+5%/회)는 없앴다. 대신 레벨 유지 + 보스 유물
 const STD_RB=.03; // 표준 주인공(몹 세기 기준)이 가정하는 영구 성장(v22: .05→.03). 환생 보너스가 빠진 자리는 유물 레벨·전직·훈련이 채운다(봇으로 맞춤)
+const LV36=.5,lvShow=t=>Math.round(1+(t-1)/LV36); // v36 레벨 A안: 레벨당 힘 배율(combat.js lvE)
 const KEEP_LV=false; // v22 환생하면 레벨 1부터(2026-11-27 사용자 결정). true면 레벨 유지
 // 난이도 보정(봇으로 맞춤): 처음 그 지역에 올 때의 주인공은 표준보다 약간 강해서, 몹은 표준의 이만큼 세게
 // v19: 전직·훈련·물약만큼 몹을 조금 세게(봇으로 맞춤): 1대륙 ×STD_V0, 2대륙부터 ×STD_VN
@@ -995,7 +996,7 @@ const CB_TALK=[
 // ---------- state ----------
 const SAVE_KEY='farmrpg_pw_v1';
 let relicConvMsg=0; // v22 옛 유물 → 유물 경험치(처음 불러올 때 한 번 알림)
-function fresh(){return{v:9,cont:0,contOpen:{0:1},shards:{},cls:null,lv:1,xp:0,region:0,maxRegion:0,bestRegion:0,dead:{},energy:BASE_ENERGY,sp:{},best:1,runBest:1,
+function fresh(){return{v:9,cont:0,contOpen:{0:1},shards:{},cls:null,lv:1,lv36:1,xp:0,region:0,maxRegion:0,bestRegion:0,dead:{},energy:BASE_ENERGY,sp:{},best:1,runBest:1,
   eq:{},bag:[],mats:{stone:0,essence:0,crystal:0},frag:0,relics:{},rebirths:0,
   opt:{autoEquip:false,autoDis:2,showStats:false,autoSp:true},nextId:1,lastPower:0,
   // v12 한 판 구조: rp 유물 포인트, firstKill 보스 첫 처치(영구), codex 도감(v13: 아이템 번호 → 얻은 최고 등급, 영구),
@@ -1193,6 +1194,7 @@ try{
   if(raw&&!o){if(keepBroken(raw))saveNotice='이전 저장을 읽지 못해 따로 보관해 뒀어요';else{saveBlocked=true;saveNotice='저장 공간이 꽉 차서 이전 저장을 보관하지 못했어요<br>이번 환생은 저장하지 않아요'}}
   if(!o&&bak)o=parseSave(bak);
   if(o)S=o;
+  if(!S.lv36){if(S.lv>1){S.lv=2*S.lv-1;S.xp=0;if(S.run)S.run.maxLv=Math.max(S.run.maxLv|0,S.lv)}S.lv36=1} // v36 레벨 A안: 옛 레벨 L은 같은 힘의 새 레벨 2L-1로
 }catch(e){}
 const hotData=window.claude&&window.claude.hot&&window.claude.hot.data;
 if(hotData&&hotData.S)S=Object.assign(fresh(),hotData.S);
@@ -1273,7 +1275,7 @@ function setInfo(){
 function stats(){
   const c=CLASSES[S.cls||0];
   const sp=S.sp||{};
-  let atk=c.atk*(10+(S.lv-1)+(sp.atk||0)*.4), hp=c.hp*(100+10*(S.lv-1)+(sp.hp||0)*4); // v18: 레벨 몫은 작게, 장비 몫을 크게
+  let atk=c.atk*(10+(S.lv-1)*LV36+(sp.atk||0)*.4), hp=c.hp*(100+10*LV36*(S.lv-1)+(sp.hp||0)*4); // v36: 레벨당 힘은 절반(LV36), 레벨은 2배 빨리 // v18: 레벨 몫은 작게, 장비 몫을 크게
   let def=0;for(const sl of SLOTS){const it=S.eq[sl.k];if(it){const s=itemStat(it);atk+=s.atk;hp+=s.hp;def+=s.def||0}}
   def*=1+promoDef(S.cls||0)*(S.promo||0); // v21 전직 방어력(v21b: CLASS_SAME이면 4직업 모두 +5%/단계)
   let atkP=0, hpP=0, skill=c.skill, final=1;
@@ -1376,7 +1378,7 @@ function buildWorld(r){
   // 4) 장식 무리(꽃·돌·낙엽): 길과 장애물을 피해서
   {const ds=[0,1,2,3].map(i=>IMG['zd'+ar+'_'+i]).filter(Boolean);if(ds.length){let n=0;const want=r===7?8+Math.floor(R2()*3):6+Math.floor(R2()*4);for(let k=0;k<300&&n<want;k++){const x=1+Math.floor(R2()*(MW-3)),y=1+Math.floor(R2()*(MH-3));
     if(g[y*MW+x]||g[y*MW+x+1]||g[(y+1)*MW+x]||onPath(x,y)||x>=lx-1)continue;const im=ds[Math.floor(R2()*ds.length)];o.drawImage(im,x*T,y*T);n++}}}
-  for(let y=0;y<MH;y++)for(let x=lx+1;x<MW;x++){o.fillStyle='rgba(120,0,0,.18)';o.fillRect(x*T,y*T,T,T)} // 보스의 굴
+  for(let y=0;y<MH;y++)for(let x=lx+1;x<MW;x++){o.fillStyle=r===6||r===7?'rgba(40,120,190,.14)':'rgba(120,0,0,.18)';o.fillRect(x*T,y*T,T,T)} // 보스의 굴(v36: 2-3·2-4는 얼음빛)
   // 5) 매 프레임 그릴 물체: 장애물 칸은 나무(zw k0·k1) 또는 zo, 빈 곳에는 덤불·풀(zw k2·k3)
   const objs=[],R3=srand(r*7+3),sway=SWAY_ZONE.has(Z.ob);
   for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const fx=(x+.5)*T,fy=(y+1)*T-2,ph=R3()*4,sp=.8+R3()*.5;
@@ -1568,7 +1570,7 @@ function skillFlash(name){const el=document.createElement('div');el.className='s
 'use strict';
 // ---------- combat ----------
 const HPOS=()=>({x:CW*.5,y:CH*.6}), MPOS=()=>({x:CW*.5,y:CH*.27});
-const freePts=()=>Math.max(0,(S.lv-1)*5-Object.values(S.sp||{}).reduce((a,b)=>a+b,0));
+const freePts=()=>Math.max(0,Math.floor((S.lv-1)*5*LV36)-Object.values(S.sp||{}).reduce((a,b)=>a+b,0));
 function log(t,cls){if(!fight)return;fight.log.push([t,cls||'']);if(fight.log.length>6)fight.log.shift();fight.logDirty=true}
 // 회복 숫자(초록): 조금씩 차는 회복은 모아서 0.5초마다 한 번
 let healAcc=0,healT=0;function healTxt(n){if(!(n>0)||!fight)return;healAcc+=n;const now=performance.now();if(now-healT<500||healAcc<1)return;healT=now;const H=HPOS();addTxt(H.x+40,H.y-10,'+'+fmt(Math.round(healAcc)),'#5ee08a',20);healAcc=0}
@@ -1641,7 +1643,7 @@ function startFight(m){
   const pic=typeof SPRITES!=='undefined'&&SPRITES[m.e]?`<img src="${SPRITES[m.e]}" alt="" style="height:${ph}px;--au:${au}">`:`<span style="font-size:${Math.round(ph*.8)}px;--au:${au}">${m.e}</span>`;
   if(m.kind==='b'&&m.bi===2)us+=S.shards[ZONES[world.r].c]?`<i style="width:auto;padding:0 6px;font-style:normal;color:var(--dim)">★ 별 조각 ✓ 얻음</i>`:`<i style="width:auto;padding:0 6px;font-style:normal;border-color:#ffd23d;color:#ffd23d;font-weight:700">★ 별 조각 ${+(SHARD_P*(1+Math.min(1,ST.luck))*100).toFixed(1)}%</i>`;
   setOv(`<div class="enc"><div class="enc-pic">${pic}</div>${m.kind==='b'?'<div><span class="enc-warn">⚠ 위험</span></div>':''}<div class="enc-k">${m.kind==='n'?'몬스터를 만났어요':role+'를 만났어요!'}</div>
-   <div class="enc-n" style="${bc?`color:${bc};text-shadow:0 0 12px ${bc}`:`color:${au}`}">${m.n}${m.nm?`<div style="font-size:.78em">「${m.nm}」</div>`:''}</div><div class="enc-l num">Lv.${fmt(m.tier)} <span style="font-size:12px;color:var(--dim)">(내 레벨 ${fmt(S.lv)})</span></div>
+   <div class="enc-n" style="${bc?`color:${bc};text-shadow:0 0 12px ${bc}`:`color:${au}`}">${m.n}${m.nm?`<div style="font-size:.78em">「${m.nm}」</div>`:''}</div><div class="enc-l num">Lv.${fmt(lvShow(m.tier))} <span style="font-size:12px;color:var(--dim)">(내 레벨 ${fmt(S.lv)})</span></div>
    <div class="enc-p" style="color:${pc}">${pt} <span class="enc-pp">예상 승률 ${Math.round(predict(m)[2]*100)}%</span></div>
    <div class="enc-d" style="flex-wrap:wrap;gap:4px"><span>드랍${m.kind==='b'?'(1~2개)':' '+Math.round(MON_DROP*100)+'%'}</span>${us}</div>
    <div class="enc-b"><button id="fleeBtn">후퇴</button><button class="main" id="goBtn">싸우기</button></div>
@@ -1831,7 +1833,7 @@ function drawFight(){
   const g=ctx.createRadialGradient(M.x,M.y,10,M.x,M.y,CW*.6);g.addColorStop(0,ZONES[world.r].fl[1]+'88');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(0,0,CW,CH);
   ctx.textAlign='center';ctx.textBaseline='middle';
   if(fight.st!=='res'){
-    ctx.font='bold 16px "Noto Sans KR",sans-serif';ctx.fillStyle=m.kind!=='n'?'#ffcf4a':'#fff';ctx.fillText(`${monTitle(m)}  Lv.${fmt(m.tier)}`,CW/2,22);
+    ctx.font='bold 16px "Noto Sans KR",sans-serif';ctx.fillStyle=m.kind!=='n'?'#ffcf4a':'#fff';ctx.fillText(`${monTitle(m)}  Lv.${fmt(lvShow(m.tier))}`,CW/2,22);
     gbar('m',CW/2,38,CW*.8,Math.max(0,m.hp)/m.max,'#ff5d73',10);
     ctx.font='11px "DotGothic16",monospace';ctx.fillStyle='#ddd';ctx.fillText(`${fmt(Math.max(0,m.hp))} / ${fmt(m.max)}`,CW/2,56);
     const ms=m.kind==='b'?BOSS_VIEW.battle[m.bi]:96;const mx=M.x+((m.shake||0)>0?10:0);const gx=typeof isGalaxy==='function'&&isGalaxy(m),gt=performance.now()/1000;
@@ -1865,7 +1867,7 @@ function drawMonF(m){const sz=monSize(m),au=auraOf(m);
   if(gx)galaxyField(m,true)}
 function drawMonLabel(m){if(typeof skinLabel==='function'&&skinLabel(m))return;const sz=monSize(m),au=auraOf(m),[,pc]=predict(m);
   ctx.font='bold 11px "Noto Sans KR",sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#000';
-  const lab=m.kind==='n'?`Lv.${fmt(m.tier)}`:`${BOSS_ROLE[m.bi]} Lv.${fmt(m.tier)}`,ly=world&&world.star&&m.bi===2&&world.salt?world.salt.y+96:typeof skinTop==='function'&&skinTop(m)||m.y-sz/2-8; // v22 고침: 별의 제단에선 이름표를 마법진 아래로(왼쪽 위 유물 칩과 안 겹치게)
+  const lab=m.kind==='n'?`Lv.${fmt(lvShow(m.tier))}`:`${BOSS_ROLE[m.bi]} Lv.${fmt(lvShow(m.tier))}`,ly=world&&world.star&&m.bi===2&&world.salt?world.salt.y+96:typeof skinTop==='function'&&skinTop(m)||m.y-sz/2-8; // v22 고침: 별의 제단에선 이름표를 마법진 아래로(왼쪽 위 유물 칩과 안 겹치게)
   ctx.strokeText(lab,m.x,ly);ctx.fillStyle=pc;ctx.fillText(lab,m.x,ly);
   ctx.font='bold 10px "Noto Sans KR",sans-serif';const nt=monTitle(m);ctx.strokeText(nt,m.x,ly-13);ctx.fillStyle=m.kind==='n'?au:'#ffcf4a';ctx.fillText(nt,m.x,ly-13)}
 function drawHeroF(){
@@ -1924,9 +1926,10 @@ window.addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase()
 // v17 경험치: 같은 레벨 몹 1마리 = XP_B(L). 다음 레벨까지 같은 레벨 몹 XP_KILLS(L)마리.
 // 낮은 몹은 (몹/나)^2배(최소 0.1), 높은 몹은 최대 2배. 보스는 중간 ×3·지역 ×6·대륙 ×10. 봇으로 맞춤(1대륙 첫 환생 Lv10 안팎)
 const XP_B=L=>Math.round(10*Math.pow(L,1.5)), XP_KILLS=L=>6+1.0*L, XP_BOSS=[2,3,5]; // v18: 레벨은 아주 천천히(상한 없음);
-const XP_NEED_K=.5; // v22 사용자 요청: 레벨 오르는 속도 2배(레벨당 필요 경험치 절반, 레벨당 능력치는 그대로)
-const xpNeedAt=L=>Math.max(1,Math.round(XP_KILLS(L)*XP_B(L)*XP_NEED_K));
-function xpFor(m){const L=S.lv,M=m.tier,r=M/L;let x=XP_B(Math.min(M,L+1))*(r<1?Math.max(.1,r*r):Math.min(1.25,r))*(1+ST.xpP);if(m.kind==='b')x*=XP_BOSS[m.bi];return Math.max(1,Math.round(x))}
+const XP_NEED_K=.5;
+const lvE=L=>1+(L-1)*LV36; // v36 레벨 A안(사용자 2026-11-29): 레벨은 2배 빨리 오르고 레벨당 힘은 절반. 경험치 계산은 '힘으로 친 레벨' lvE로 해서 전체 성장 속도·밸런스는 그대로 // v22 사용자 요청: 레벨 오르는 속도 2배(레벨당 필요 경험치 절반, 레벨당 능력치는 그대로)
+const xpNeedAt=L0=>{const L=lvE(L0);return Math.max(1,Math.round(XP_KILLS(L)*XP_B(L)*XP_NEED_K*LV36))};
+function xpFor(m){const L=lvE(S.lv),M=m.tier,r=M/L;let x=XP_B(Math.min(M,L+1))*(r<1?Math.max(.1,r*r):Math.min(1.25,r))*(1+ST.xpP);if(m.kind==='b')x*=XP_BOSS[m.bi];return Math.max(1,Math.round(x))}
 function gainXp(x){
   if(!isFinite(x)||x<=0)return;
   const before=S.lv;let xp=S.xp+x,lv=S.lv;
@@ -3465,7 +3468,7 @@ if(HIDDEN_ON){const _a=auraOf;auraOf=function(m){return m&&m.hid!=null?(m.lock?'
 if(HIDDEN_ON){const _d=drawMonF;drawMonF=function(m){if(m.hid==null)return _d(m);if(!IMG[m.e]||m.e===m.e0){const k=hidSil(m.hid);if(k)m.e=k}
   ctx.save();if(m.lock)ctx.globalAlpha=.32+.08*Math.sin(performance.now()/500);_d(m);ctx.restore()}}
 if(HIDDEN_ON){const _l=drawMonLabel;drawMonLabel=function(m){if(m.hid==null)return _l(m);const sz=monSize(m),ly=m.y-sz/2-8;ctx.font='bold 12px "Noto Sans KR",sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#000';
-  const t=m.lock?'???':`${m.n}  Lv.${fmt(m.tier)}`;ctx.strokeText(t,m.x,ly);ctx.fillStyle=m.lock?'#9c8cc0':'#d7a8ff';ctx.fillText(t,m.x,ly);if(!m.lock){ctx.font='bold 10px "Noto Sans KR",sans-serif';ctx.strokeText('숨은 몬스터',m.x,ly-13);ctx.fillStyle='#ff6a8a';ctx.fillText('숨은 몬스터',m.x,ly-13)}}}
+  const t=m.lock?'???':`${m.n}  Lv.${fmt(lvShow(m.tier))}`;ctx.strokeText(t,m.x,ly);ctx.fillStyle=m.lock?'#9c8cc0':'#d7a8ff';ctx.fillText(t,m.x,ly);if(!m.lock){ctx.font='bold 10px "Noto Sans KR",sans-serif';ctx.strokeText('숨은 몬스터',m.x,ly-13);ctx.fillStyle='#ff6a8a';ctx.fillText('숨은 몬스터',m.x,ly-13)}}}
 if(HIDDEN_ON){const _t=tryEncounter;tryEncounter=function(m){if(m&&m.hid!=null){if(m.lock){m.nf=999;return false}m.wait=false;startFight(m);return true}return _t.apply(this,arguments)}}
 let hidT=0;
 if(HIDDEN_ON){const _u=update;update=function(dt){_u(dt);if(!world||world.town||world.star||fight)return;hidT-=dt;const m=mons.find(x=>x.hid!=null);if(!m)return;
@@ -4202,27 +4205,31 @@ setTimeout(()=>{try{if(S&&S.cls!=null)syncPromo()}catch(e){}},1500);
 <script>
 // v28 [2] 대륙 이동을 알기 쉽게: 위쪽 "🌍 대륙" 버튼 → 5대륙 카드(이름·색·열림/잠김·별 조각·추천 전투력)
 // 열린 대륙: "여기서 새 환생 시작" / "이 대륙 마을로 가기". 잠긴 대륙: 열리는 조건 한 줄. 환생 탭에도 같은 카드로 "어느 대륙에서 시작할까요?"
-// 환생 중(사냥터에 나간 뒤)에는 그 대륙에서만 다닐 수 있다는 규칙은 그대로, 대신 카드에 그렇게 써 준다
+// (v36: 환생 중에도 열린 대륙이면 언제든 옮겨 간다. 아래 cm36Sw)
 // v28 [4] 포탈지기(해골 길잡이 테오 등)는 꺼 둠: 대륙 지도가 이동과 "다 모은 지역 건너뛰기"를 맡는다
 const PORTAL_NPC_ON=false;
 if(!PORTAL_NPC_ON){const i=TOWN_B.findIndex(B=>B.role==='portal');if(i>=0)TOWN_B.splice(i,1)}
 let cmExp=null; // 펼친 대륙 카드
 const cmFree=()=>!runActive()||!!S.prepRun; // 대륙을 고를 수 있는 때(환생이 끝났거나, 새 환생 준비만 된 상태)
+// v36: 환생 중에도 열린 대륙이면 언제든 옮겨 다닌다(남은 전투 횟수·레벨 유지). 대륙마다 이번 판에 간 데까지 S.mx36에 기억
+function cm36Sw(c,R){S.mx36=S.mx36||{};S.mx36[S.cont]=Math.max(S.mx36[S.cont]||0,S.maxRegion);S.cont=c;
+  const m=S.mx36[c]>=c*4&&S.mx36[c]<c*4+4?S.mx36[c]:c*4;S.maxRegion=Math.max(m,R==null?c*4:R);S.lastR=R==null?Math.min(S.maxRegion,Math.max(c*4,S.lastR|0)):R;if(S.lastR<c*4)S.lastR=c*4}
+function cm36Max(c){const m=S.mx36&&S.mx36[c];return Math.max(skipTo(c),m>=c*4&&m<c*4+4?m:c*4)}
 function cmStart(c){if(!S.contOpen[c])return;cmClose();closeSheet();setOv('');npcTalk=null;
   if(S.prepRun&&S.cont===c){enterRegion(c*4);return} // 이미 이 대륙으로 준비돼 있으면 그대로 출발
   newRun(c)}
-function cmStartAt(c,R){if(!S.contOpen[c]||R<c*4||R>skipTo(c))return;cmClose();closeSheet();setOv('');npcTalk=null;
+function cmStartAt(c,R){const iR=runActive()&&!S.prepRun;if(!S.contOpen[c]||R<c*4||R>(iR?(c===S.cont?Math.max(skipTo(c),S.maxRegion):cm36Max(c)):skipTo(c)))return;cmClose();closeSheet();setOv('');npcTalk=null;
   const inRun=runActive()&&!S.prepRun;
-  if(inRun){if(c!==S.cont)return}else if(!(S.prepRun&&S.cont===c))newRun(c);
+  if(inRun){if(c!==S.cont){if(R>cm36Max(c))return;cm36Sw(c,R)}}else if(!(S.prepRun&&S.cont===c))newRun(c);
   S.maxRegion=Math.max(S.maxRegion,R);S.lastR=R;enterRegion(R);save();dirty=true;
   if(R>c*4)setTimeout(()=>toast(`⏩ ${zoneTag(c*4)}~${zoneTag(R-1)}는 다 모아서 건너뛰고 ${zoneTag(R)} ${jo(ZONES[R].n,'에서')} 시작해요`,'var(--accent)'),900)}
-function cmRegions(c){const T=skipTo(c),inRun=runActive()&&!S.prepRun,can=cmFree()||(inRun&&c===S.cont);let h='<div class="cm-rg">';
+function cmRegions(c){const inRun=runActive()&&!S.prepRun,T=inRun?(c===S.cont?Math.max(skipTo(c),S.maxRegion):cm36Max(c)):skipTo(c),can=cmFree()||inRun;let h='<div class="cm-rg">';
   for(let R=c*4;R<c*4+4;R++){const done=regionDone(R),ok=R<=T,been=R<=(S.bestRegion||0),rel=relicsOf(R,1).concat(relicsOf(R,2)),rh=rel.filter(j=>(S.rel||{})[j]).length;
     h+=`<div class="cm-r${done?' ok':''}"><div><b>${done?'✓':'·'} ${zoneTag(R)} ${been?ZONES[R].n:'???'}</b><small>도감 ${codexRegionN(R)}/${zoneItemN(R)} · 유물 ${rh}/${rel.length}</small></div>${can&&ok?`<button data-cmat="${c}_${R}">${inRun?'여기로 가기':'여기서 시작'}</button>`:''}</div>`}
   return h+`<div class="cm-rn">도감 장비와 보스 유물을 다 모은 지역(✓)은 건너뛰고 그다음 지역에서 바로 시작할 수 있어요.</div></div>`}
 function cmGoTown(c){if(!S.contOpen[c])return;cmClose();closeSheet();setOv('');npcTalk=null;
   if(S.prepRun||S.runOver||S.needRun){prepRunInTown(c);return} // 새 환생 준비 상태로 그 대륙 마을에
-  enterTown(c)}
+  if(runActive()&&c!==S.cont)cm36Sw(c,null);enterTown(c)}
 function cmNeed(c){const n=nextLocked();if(c!==n)return `앞 대륙 「${CONTINENTS[c-1].n}」을 먼저 열어야 해요`;
   return `전투력 ${fmt(portalNeed(c))} 이상(지금 ${fmt(ST.power)}) 또는 「${CONTINENTS[c-1].boss}」의 별 조각`}
 function cmCards(mode){const free=cmFree(),here=world&&world.town?world.c:S.cont;
@@ -4230,7 +4237,7 @@ function cmCards(mode){const free=cmFree(),here=world&&world.town?world.c:S.cont
     src=typeof monImg==='function'&&monImg(c*4+3,'b',2),cur=c===S.cont&&runActive()&&!S.prepRun;
     let act='';
     if(!open)act=`<div class="cm-need">🔒 ${cmNeed(c)}</div>`;
-    else if(!free)act=cur?`<div class="cm-now">지금 이 대륙에서 환생 중이에요</div>`:`<div class="cm-need">이번 환생이 끝나면 고를 수 있어요</div>`;
+    else if(!free)act=cur?`<div class="cm-now">지금 이 대륙에서 환생 중이에요</div>`:`<div class="cm-b"><button class="main" data-cmat="${c}_${c*4}">이 대륙으로 가기</button>${mode==='reb'?'':`<button data-cmtown="${c}"${world&&world.town&&here===c?' disabled':''}>${world&&world.town&&here===c?'지금 이 마을':'이 대륙 마을로 가기'}</button>`}</div>`;
     else act=`<div class="cm-b"><button class="main" data-cmgo="${c}">여기서 새 환생 시작</button>${mode==='reb'?'':`<button data-cmtown="${c}"${world&&world.town&&here===c?' disabled':''}>${world&&world.town&&here===c?'지금 이 마을':'이 대륙 마을로 가기'}</button>`}</div>`;
     const T=open?skipTo(c):0,ex=open&&cmExp===c;
     if(open&&mode!=='reb')act+=`<button class="cm-tg" data-cmexp="${c}">${ex?'▴ 지역 접기':`▾ 지역 4곳${T>c*4?` · ⏩ ${zoneTag(T)}부터 시작 가능`:''}`}</button>${ex?cmRegions(c):''}`;
@@ -4243,7 +4250,7 @@ function cmCards(mode){const free=cmFree(),here=world&&world.town?world.c:S.cont
 const cmEl=(()=>{const d=document.createElement('div');d.id='cmScr';d.className='cm-scr';d.hidden=true;document.body.appendChild(d);return d})();
 function cmOpen(){if(cmEl.hidden&&cmExp==null&&S.contOpen[S.cont]&&skipTo(S.cont)>S.cont*4)cmExp=S.cont;joy=null;if(typeof hero!=='undefined')hero.vx=hero.vy=0;if(typeof hideBanners==='function')hideBanners();$('toast').innerHTML='';const free=cmFree();
   cmEl.innerHTML=`<div class="cm-in"><div class="cm-h"><b>🌍 대륙 지도</b><button class="cm-x" id="cmX">✕</button></div>
-    <div class="cm-tip">${free?'열린 대륙이면 어디서든 새 환생을 시작할 수 있어요. 레벨·장비·도감은 그대로 가져가요.':'지금은 환생 중이라 이 대륙에서만 다닐 수 있어요. 환생이 끝나거나 메뉴 → 환생에서 끝내면 대륙을 고를 수 있어요.'}</div>
+    <div class="cm-tip">${free?'열린 대륙이면 어디서든 새 환생을 시작할 수 있어요. 레벨·장비·도감은 그대로 가져가요.':'열린 대륙이면 환생 중에도 언제든 옮겨 갈 수 있어요. 남은 전투 횟수와 레벨은 그대로예요.'}</div>
     <div class="cm-l">${cmCards('map')}</div></div>`;cmEl.hidden=false}
 function cmClose(){cmEl.hidden=true}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#cmBtn,#cmX,[data-cmgo],[data-cmtown],[data-cmat],[data-cmexp],#gateCm');if(!b)return;e.stopPropagation();e.preventDefault();
@@ -4422,6 +4429,30 @@ const C2L={W:23,H:16,PT:4,PB:5,
   smith:['서리에도 쇠는 녹슬지 않아. 강화와 파쇄, 합성은 나한테 맡겨.','같은 장비 셋이면 한 등급 위로 합쳐 주지. 안 쓰는 건 파쇄해서 강화석으로 바꾸고.'],
   sage:['옛 왕실 기록관 엘시라예요. 이 성의 몬스터 기록은 다 여기 있어요.','도감 칸이 늘수록, 등급이 높을수록 영원히 강해져요. 궁금한 몬스터가 있으면 물어보세요.'],
   market:['얼어붙기 전에 팔아 치우게. 안 쓰는 장비는 골드로 바꿔 주지.','끼고 있는 장비와 🔒 잠근 장비는 사지 않으니 걱정 말게.']}};
+// v36: 서리성 마을을 1대륙과 같은 34×30으로(성곽 모양 그대로, 건물 간격 넓게). 원래 배치(23×16 안쪽)를 늘려서 만든다
+// 성벽·언덕 절벽은 새 크기로 다시 깔고, 건물·NPC·모험가는 위치만 늘린다(그림 크기 그대로). 못 지나가는 칸은 가까운 물체를 따라 옮긴다
+function c2Wide(L0,W,LH){const T0=32,sx=W/L0.W,sy=LH/L0.H,X=x=>Math.round(x*sx),Y=y=>Math.round(y*sy),WT=W*T0,HT=LH*T0;
+  const g0=Math.floor(9*sx)+1,gx=[g0,g0+1],gc=(g0+1)*T0,gX=gc+10,s0=Math.floor(W/2)-1,stX=W/2*T0,cr=Math.round(6*sy),ly=(cr+1)*T0+8;
+  const obj=[],mv=[];const put=(o,nx,ny)=>{mv.push([o[1],o[2],nx-o[1],ny-o[2]]);const n=o.slice();n[1]=nx;n[2]=ny;if(n[4]!=null)n[4]=Y(n[4]);obj.push(n)};
+  for(let x=79;x<=WT+1;x+=94)obj.push(['w_wall_h',x,48]);
+  for(let x=79;x<=gX-63;x+=94)obj.push(['w_wall_h',x,HT-2]);for(let x=gX+139;x<=WT-79;x+=94)obj.push(['w_wall_h',x,HT-2]);
+  for(let y=124;y<=HT-16;y+=62)obj.push(['w_wall_v',22,y],['w_wall_v',WT-22,y]);
+  for(let x=96;x<=stX-60;x+=106)obj.push(['w_ledge',x,ly]);for(let x=stX+124;x<=WT-32;x+=106)obj.push(['w_ledge',x,ly]);
+  for(const o of L0.obj){const [k,x,y]=o;if(k==='w_wall_h'||k==='w_wall_v'||k==='w_ledge')continue;
+    if(k==='w_corner'){put(o,x<100?x:x>600?WT-24:x,y<100?y:y>400?HT:ly+18);continue}
+    if(k==='w_gate'){put(o,gX,HT);continue}if(k==='w_stairs'){put(o,stX,ly+18);continue}put(o,X(x),Y(y))}
+  const near=(px,py)=>{let b=null,bd=1e9;for(const [x,y,dx,dy] of mv){const d=Math.hypot(x-px,y-py);if(d<bd){bd=d;b=[dx,dy]}}return b||[0,0]};
+  const block=[[0,0,W-1,1],[0,0,0,LH-1],[W-1,0,W-1,LH-1],[0,LH-1,gx[0]-1,LH-1],[gx[1]+1,LH-1,W-1,LH-1],[0,cr,s0-1,cr],[s0+2,cr,W-1,cr]];
+  L0.block.forEach((b,i)=>{if([0,1,2,3,4,7,8].includes(i))return;const [dx,dy]=near((b[0]+b[2]+1)/2*T0,(b[3]+1)*T0),tx=Math.round(dx/T0),ty=Math.round(dy/T0);
+    block.push([Math.max(1,b[0]+tx),Math.max(2,b[1]+ty),Math.min(W-2,b[2]+tx),Math.min(LH-2,b[3]+ty)])});
+  const path=new Set();for(const t of L0.path.split(' ')){const [x,y]=t.split(',').map(Number);
+    for(let yy=Math.floor(y*sy);yy<=Math.max(Math.floor(y*sy),Math.floor((y+1)*sy)-1);yy++)for(let xx=Math.floor(x*sx);xx<=Math.max(Math.floor(x*sx),Math.floor((x+1)*sx)-1);xx++)path.add(xx+','+yy)}
+  for(const x of[s0,s0+1])for(let y=cr-1;y<=cr+1;y++)path.add(x+','+y);
+  const pw=obj.find(o=>o[0]==='w_pond'),pY=pw?pw[2]:Y(420),sc=o=>{const r={};for(const k in o){const v=o[k];r[k]=[v[0],X(v[1]),Y(v[2])].concat(v.slice(3))}return r};
+  const lab={};for(const k in L0.label){const v=L0.label[k];lab[k]=[v[0],X(v[1]),Y(v[2])]}
+  return Object.assign({},L0,{W,H:LH,path:[...path].join(' '),obj,block,pond:{x:stX,y:pY-80,rx:L0.pond.rx,ry:L0.pond.ry},npc:sc(L0.npc),label:lab,
+    adv:L0.adv.map(a=>[a[0],X(a[1]),Y(a[2])].concat(a.slice(3))),gx,gc,mk:[X(210),Y(404)],entry:[X(250),Y(13.5*T0)],statue:[stX,pY-100,pY-65,pY+1],ym:[HT-100,HT-24]})}
+const C2L36=c2Wide(C2L,34,21);
 const LAY_FO=12, LAY_PH=52; // LAY_PH: 사람 그림 높이(1대륙 마을 NPC와 같게, 주인공 42) // NPC·모험가: 발밑에서 이만큼 위가 다가가기·누르기 기준점
 function layBuild(L,c){const W=L.W,PT=L.PT,H=L.H+PT+L.PB,OY=PT*T,g=new Uint8Array(W*H).fill(1);
   for(let y=0;y<L.H;y++)for(let x=0;x<W;x++)g[(y+PT)*W+x]=0;
@@ -4429,13 +4460,13 @@ function layBuild(L,c){const W=L.W,PT=L.PT,H=L.H+PT+L.PB,OY=PT*T,g=new Uint8Arra
   for(const b of L.block)bl(...b);
   {const P=L.pond;for(let y=0;y<L.H;y++)for(let x=0;x<W;x++){const dx=((x+.5)*T-P.x)/P.rx,dy=((y+.5)*T-P.y)/P.ry;if(dx*dx+dy*dy<1)g[(y+PT)*W+x]=1}}
   for(const [k,x,y] of L.obj)if(/^(d_lamp|d_pine|d_rock|w_brazier)$/.test(k)){const tx=Math.floor(x/T),ty=Math.floor((y-6)/T);if(ty>=0&&ty<L.H)g[(ty+PT)*W+tx]=1}
-  for(let y=L.H;y<L.H+2;y++)for(const x of[9,10])g[(y+PT)*W+x]=0; // 성문 밖 두 칸
+  const GX=L.gx||[9,10],GC=L.gc||320;for(let y=L.H;y<L.H+2;y++)for(const x of GX)g[(y+PT)*W+x]=0; // 성문 밖 두 칸
   // 배경 그림
   const off=document.createElement('canvas');off.width=W*T;off.height=H*T;const o=off.getContext('2d');o.imageSmoothingEnabled=false;
-  const path=new Set(L.path.split(' '));for(let y=L.H;y<H-PT;y++){path.add('9,'+y);path.add('10,'+y)}
+  const path=new Set(L.path.split(' '));for(let y=L.H;y<H-PT;y++)for(const x of GX)path.add(x+','+y);
   for(let y=-PT;y<H-PT;y++)for(let x=0;x<W;x++){const im=IMG[path.has(x+','+y)?'t2_t_path':'t2_t_snow'];if(im)o.drawImage(im,x*T,(y+PT)*T,T,T);else{o.fillStyle='#dfe8f2';o.fillRect(x*T,(y+PT)*T,T,T)}}
   const R=srand(c*53+7),pine=IMG.t2_d_pine,rock=IMG.t2_d_rock,outs=[];
-  for(let i=0;i<34;i++){const top=i<14,x=8+R()*(W*T-16),y=top?6+R()*(OY-18):(L.H*T+OY)+40+R()*(L.PB*T-40);if(!top&&Math.abs(x-320)<70)continue;outs.push([R()<.75?pine:rock,x,y,R()<.5])}
+  for(let i=0;i<34;i++){const top=i<14,x=8+R()*(W*T-16),y=top?6+R()*(OY-18):(L.H*T+OY)+40+R()*(L.PB*T-40);if(!top&&Math.abs(x-GC)<70)continue;outs.push([R()<.75?pine:rock,x,y,R()<.5])}
   outs.sort((a,b)=>a[2]-b[2]);for(const [im,x,y,f] of outs)if(im){o.save();o.translate(Math.round(x),0);if(f)o.scale(-1,1);o.drawImage(im,-Math.round(im.width/2),Math.round(y-im.height));o.restore()}
   o.fillStyle='rgba(20,34,60,.32)';o.fillRect(0,0,W*T,OY);o.fillRect(0,(L.H*T)+OY,W*T,L.PB*T); // 성 밖은 살짝 어둡게
   const objs=L.obj.map(([k,x,y,f,sy])=>({im:IMG['t2_'+k],x,y:y+OY,f:!!f,sy:(sy==null?y:sy)+OY})).filter(b=>b.im).sort((a,b)=>a.sy-b.sy);
@@ -4443,12 +4474,12 @@ function layBuild(L,c){const W=L.W,PT=L.PT,H=L.H+PT+L.PB,OY=PT*T,g=new Uint8Arra
   // NPC·시장·모험가
   const nm=(r)=>L.names[r]||npcNameOf(c,r),npcs=[];
   for(const r in L.npc){const [x,y]=L.npc[r],[n,em]=nm(r),lb=L.label[r];npcs.push({role:r,lay:1,x,y:y+OY-LAY_FO,fy:y+OY,n,em,key:'t2_npc_'+r,label:lb[0],bx:lb[1],by:lb[2]+OY})}
-  const lots=[];{const lb=L.label.market;if((S.vil||0)>=2){const [n,em]=nm('market');npcs.push({role:'market',lay:1,nodraw:1,x:210,y:404+OY,fy:404+OY,n,em,key:'t2_w_stall',label:lb[0],bx:lb[1],by:lb[2]+OY})}
+  const lots=[];{const lb=L.label.market;if((S.vil||0)>=2){const [n,em]=nm('market');const MK=L.mk||[210,404];npcs.push({role:'market',lay:1,nodraw:1,x:MK[0],y:MK[1]+OY,fy:MK[1]+OY,n,em,key:'t2_w_stall',label:lb[0],bx:lb[1],by:lb[2]+OY})}
     else lots.push({label:lb[0],need:2,bx:lb[1],by:lb[2]+OY})}
-  world={town:true,lay:L,c,r:c*4,W,H,g,img:off,objs:null,layObjs:objs,entry:{x:250,y:13.5*T+OY},gate:{x:320,y:16.4*T+OY},npcs,lots,
-    altar:null,stairs:null,statue:{x:368,y:320+OY,lay:1,foot:355+OY,sy:421+OY}}}
+  world={town:true,lay:L,c,r:c*4,W,H,g,img:off,objs:null,layObjs:objs,entry:{x:L.entry?L.entry[0]:250,y:(L.entry?L.entry[1]:13.5*T)+OY},gate:{x:GC,y:(L.H+.4)*T+OY},npcs,lots,
+    altar:null,stairs:null,statue:L.statue?{x:L.statue[0],y:L.statue[1]+OY,lay:1,foot:L.statue[2]+OY,sy:L.statue[3]+OY}:{x:368,y:320+OY,lay:1,foot:355+OY,sy:421+OY}}}
 function layImg(o,im,x,y,f,k){k=k||1;const w=Math.round(im.width*k),h=Math.round(im.height*k);if(f){o.save();o.translate(Math.round(x),0);o.scale(-1,1);o.drawImage(im,-Math.round(w/2),Math.round(y-h),w,h);o.restore()}else o.drawImage(im,Math.round(x-w/2),Math.round(y-h),w,h)}
-TOWN_LAYOUTS[1]={ready:()=>!!IMG.t2_t_snow,build(c){layBuild(C2L,c)}};
+TOWN_LAYOUTS[1]={ready:()=>!!IMG.t2_t_snow,build(c){layBuild(C2L36,c)}};
 // 모험가: town26가 1대륙 자리로 만든 뒤, 배치 마을이면 배치의 자리·그림·이름으로 바꾼다
 {const _b=buildTown;buildTown=function(){const r=_b.apply(this,arguments);const L=world&&world.lay;
   if(L&&L.adv){const OY=L.PT*T;world.wand=L.adv.map(([k,x,y,f,n],i)=>{const key=(L.c33?'t'+(world.c+1):'t2')+'_adv_'+k;return{v26:'wander',role:'wander',n,em:'🧑',wi:i,key,face:typeof imgSrc==='function'&&imgSrc(key)||'',x,y:y+OY-LAY_FO,hx:x,hy:y+OY-LAY_FO,tx:null,ty:null,wt:1+i*.7,dir:f?-1:1,walk:0}})}
@@ -4457,7 +4488,7 @@ TOWN_LAYOUTS[1]={ready:()=>!!IMG.t2_t_snow,build(c){layBuild(C2L,c)}};
   if(L&&$('ov').hidden&&typeof stT!=='undefined'&&!stT&&world.statue){const P=L.pond,OY=L.PT*T,dx=(hero.x-P.x)/110,dy=(hero.y-OY-P.y)/96,e=dx*dx+dy*dy; // 연못 가장자리에 닿으면 동상 창
     if(world.layStW){if(e>1.6)world.layStW=false}else if(e<1){world.layStW=true;joy=null;hero.vx=hero.vy=0;statueTalk();return}}
   const r=_u.apply(this,arguments);
-  if(L&&!L.c33)for(const a of world.wand||[]){const OY=L.PT*T,ym=x=>(Math.abs(x-320)<56?412:488)+OY-LAY_FO;if(a.y>ym(a.x)){a.y=ym(a.x);a.tx=null}if(a.tx!=null&&a.ty>ym(a.tx))a.tx=null} // 모험가는 성문 길·성 밖으로 안 감
+  if(L&&!L.c33)for(const a of world.wand||[]){const OY=L.PT*T,GC=L.gc||320,Y2=L.ym||[412,488],ym=x=>(Math.abs(x-GC)<56?Y2[0]:Y2[1])+OY-LAY_FO;if(a.y>ym(a.x)){a.y=ym(a.x);a.tx=null}if(a.tx!=null&&a.ty>ym(a.tx))a.tx=null} // 모험가는 성문 길·성 밖으로 안 감
   return r}}
 // 이름·대사: 배치 마을이면 그 마을 사람으로
 {const _n=npcNameOf;npcNameOf=function(c,role){const L=TOWN_LAYOUTS[c];if(L&&L.ready()&&C2L.names[role]&&c===1)return C2L.names[role];return _n.apply(this,arguments)}}
@@ -4643,6 +4674,8 @@ const B32_SK=[ // [스킬 이름, 배수(보스 공격력의 몇 배), 첫 시�
   [['거친 내려찍기',2.6,3.5,8]],
   [['분노의 일격',2.4,3,7.5],['파멸의 포효',3.4,6.5,12]],
   [['별을 삼키는 손',2.6,3,7],['그림자 낙인',3.8,6,12]]];
+// v36: 보스마다 다른 스킬 이름(지역_자리 0중간·1지역·2대륙). 위력·시간은 B32_SK 그대로. 표 game-prototype/v36/boss-skills.json
+const B36_SK={"0_0":["포자 폭발"],"0_1":["이끼 발톱 할퀴기","숲곰의 대지 울림"],"1_0":["해골불 저주"],"1_1":["피어금니 돌진","전쟁 뿔피리"],"2_0":["썩은 솥 끓이기"],"2_1":["천년 뿌리 휘감기","부패의 숨결"],"3_0":["가시 장미 채찍"],"3_1":["잠 못 드는 자장가","악몽의 가면"],"3_2":["별빛 성서 낭독","맹신의 기도"],"4_0":["눈보라 도끼"],"4_1":["얼어붙은 맹세","서리 방패 강타"],"5_0":["잠긴 문 들이받기"],"5_1":["마지막 방패 밀치기","근위대의 창벽"],"6_0":["서리 거울 반사"],"6_1":["미궁의 뿔 돌진","갈림길 포효"],"7_0":["눈물 왕관의 한숨"],"7_1":["잊힌 왕관 내려치기","몰락한 왕의 명령"],"7_2":["검은 별 떨어뜨리기","버림받은 왕의 분노"],"8_0":["모래칼 난도질"],"8_1":["사구 뒤엎기","모래 폭풍 소환"],"9_0":["익사한 기도"],"9_1":["진주관 물살","심해의 노래"],"10_0":["녹슨 심장 과열"],"10_1":["강철 주먹","증기 폭발"],"11_0":["천 년의 파수 창"],"11_1":["모래시계 뒤집기","시간 멈춤 일격"],"11_2":["영겁의 아가리","시간 갉아먹기"],"12_0":["잿불 방망이"],"12_1":["용암 군주의 손","불기둥 솟구침"],"13_0":["추락의 눈 운석"],"13_1":["재의 왕관","잿더미 폭풍"],"14_0":["사슬불 휘두르기"],"14_1":["불탄 날개 내리꽂기","떨어진 별의 불꽃"],"15_0":["검은 서약 베기"],"15_1":["공허의 눈 응시","심연 끌어당기기"],"15_2":["별 삼키기","성식룡의 숨결"],"16_0":["프리즘 침"],"16_1":["일곱 빛 브레스","무지개 굴절"],"17_0":["거꾸로 탑 낙하"],"17_1":["구름 옥좌 번개","하늘섬 돌풍"],"18_0":["짓누르는 중력"],"18_1":["사건의 지평","그림자 삼킴"],"19_0":["마지막 별지기의 창"],"19_1":["성운 휘몰이","별의 탄생"],"19_2":["그림자 심장 박동","움브라의 굶주림"]};
 const B32_LINE=[
   ['비켜라, 꼬마!','여기는 못 지나간다!','짓밟아 주마!','한 방이면 충분해!','어디 한번 버텨 봐라!'],
   ['이 땅은 내 것이다!','네 빛… 맛있어 보이는군.','무릎 꿇어라!','이것도 버텨 보시지!','하찮은 것!','여기가 네 무덤이다.'],
@@ -4653,7 +4686,7 @@ function b32Sc(m){const iv=m.iv||1.1;let a=1,b=0;for(const [,K,,CD] of B32_SK[m.
 const b32Off=()=>!!(S.opt&&S.opt.noTalk32);
 let b32T=null; // 지금 떠 있는 대사 {txt, t0(실제 시각)}
 const b32Now=()=>performance.now()/1000;
-function b32Start(m){b32T=null;if(m.kind!=='b'||m.bi==null||!B32_SK[m.bi])return;fight.b32={sk:B32_SK[m.bi].map(([n,K,t0,cd])=>({n,K,cd,t:t0+rnd()*1.2})),wind:null,used:{},sc:b32Sc(m)}}
+function b32Start(m){b32T=null;if(m.kind!=='b'||m.bi==null||!B32_SK[m.bi])return;const nm36=B36_SK[S.region+'_'+m.bi]||[];fight.b32={sk:B32_SK[m.bi].map(([n,K,t0,cd],j)=>({n:nm36[j]||n,K,cd,t:t0+rnd()*1.2})),wind:null,used:{},sc:b32Sc(m)}}
 function b32Line(m){if(b32Off())return;const L=B32_LINE[m.bi]||[],u=fight.b32.used,left=L.filter(t=>!u[t]);if(!left.length)return;const t=left[Math.floor(rnd()*left.length)];u[t]=1;b32T={txt:t,t0:b32Now()}}
 function b32Tick(dt){const m=fight.m,B=fight.b32;if(!B)return;
   if(B.wind){B.wind.t-=dt;m.cd=Math.max(m.cd,.25);if(B.wind.t<=0){const s=B.wind.s;B.wind=null;b32Hit(m,s)}return}
@@ -5103,6 +5136,44 @@ function v35Story(next){let i=0,done=false,t=0;const d=v35El('st35',`<div class=
 #st35 .pg{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:100%;text-align:center;font-size:10.5px;color:#7a6e66;letter-spacing:1px}
 #st35 .pg i{display:inline-block;width:5px;height:5px;border-radius:50%;background:#3a3034;margin:0 3px}#st35 .pg i.on{background:#d9b26a}#st35 .pg div{margin-top:6px}
 @media (prefers-reduced-motion:reduce){#st35 .sc.kb{animation:none}}`;document.head.appendChild(st)})();
+</script><script>
+// v36 (1) 2-3 얼음성 내부(R6)·2-4 무너진 왕좌(R7) 바닥·장식을 얼음 왕국 색으로(그림 다시 안 뽑고 코드로 물들이기)
+// 규칙 [키 패턴, 고를 색(sel), 바꿀 색 [hue 0~1, 채도(고정), 밝기 +]] — 명암은 그대로 두고 색만 바꾼다
+const V36_SEL={all:()=>true,warm:(h,s)=>s>.3&&(h<.17||h>.93),purple:(h,s)=>s>.12&&h>.68&&h<.95,red:(h,s)=>s>.25&&(h<.06||h>.9),gold:(h,s)=>s>.3&&h>=.06&&h<.17,notblue:(h,s)=>s>.15&&!(h>.5&&h<.68)};
+const V36_RULES=[
+ // 2-3: 돌바닥 차가운 회청색, 파란 길 → 얼음길, 화로·촛불 푸른 불꽃, 붉은 바위(용암 금) → 얼음 바위
+ [/^zf6_/,'all',[.58,.16,.04]],[/^za6_/,'all',[.54,.32,.2]],[/^zw6_[23]_/,'warm',[.55,.85,.06]],[/^zo6_/,'all',[.57,.22,.05]],
+ // 2-4: 보라 돌 → 회청, 붉은 융단 → 얼어붙은 푸른 융단, 보라 수정 → 얼음 결정, 보라 빛 → 푸른 빛
+ [/^zf7_/,'all',[.6,.18,.02]],[/^za7_/,'red',[.6,.55,.04]],[/^za7_/,'gold',[.53,.3,.18]],[/^zw7_[13]_/,'all',[.53,.6,.12]],[/^zd7_[13]$/,'all',[.53,.6,.14]],
+ [/^zw7_[02]_/,'all',[.6,.14,.04]],[/^zo7_[013]$/,'all',[.6,.14,.04]],[/^zo7_2$/,'red',[.6,.55,0]],[/^zd7_0$/,'all',[.6,.14,.04]],[/^z[pq]7$/,'purple',[.57,.55,.05]],
+ [/^fb7_pillar$/,'red',[.6,.5,.03]],[/^fb7_throne$/,'purple',[.54,.55,.1]]];
+const V36_FL={6:['#4a5f74','#52687e'],7:['#3a4a60','#425469']};
+const V36_BIG={fb7_throne:1.5,fb7_pillar:1.2}; // 얼음 왕좌 조각 더 크게, 무너진 얼음 기둥도 조금
+function v36Hsl(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;let h=0,s=0;if(mx!==mn){const d=mx-mn;s=l>.5?d/(2-mx-mn):d/(mx+mn);h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;h/=6}return[h,s,l]}
+function v36Rgb(h,s,l){if(!s)return[l,l,l].map(v=>v*255);const q=l<.5?l*(1+s):l+s-l*s,p=2*l-q,f=t=>{t=(t+1)%1;return t<1/6?p+(q-p)*6*t:t<.5?q:t<2/3?p+(q-p)*(2/3-t)*6:p};return[f(h+1/3)*255,f(h)*255,f(h-1/3)*255]}
+function v36Tint(k,rules){const src=IMG[k];if(!src||!src.width)return;const sc=V36_BIG[k]||1,w=Math.round(src.width*sc),h=Math.round(src.height*sc);
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(src,0,0,w,h);
+  let d;try{d=x.getImageData(0,0,w,h)}catch(e){return}const p=d.data;
+  for(let i=0;i<p.length;i+=4){if(!p[i+3])continue;let [H,S,L]=v36Hsl(p[i],p[i+1],p[i+2]);
+    for(const [sel,[th,ts,tl]] of rules)if(V36_SEL[sel](H,S)){H=th;S=ts;L=Math.min(1,L+tl);const o=v36Rgb(H,S,L);p[i]=o[0];p[i+1]=o[1];p[i+2]=o[2];break}}
+  x.putImageData(d,0,0);IMG[k]=c}
+let v36Done=false;
+function v36Make(){if(v36Done)return;v36Done=true;const by={};
+  for(const k of Object.keys(IMG))for(const [re,sel,t] of V36_RULES)if(re.test(k))(by[k]=by[k]||[]).push([sel,t]);
+  for(const k in by)v36Tint(k,by[k]);for(const r in V36_FL)if(ZONES[r])ZONES[r].fl=V36_FL[r].slice()}
+{const _l=loadSprites;loadSprites=function(){return Promise.resolve(_l.apply(this,arguments)).then(r=>{try{v36Make()}catch(e){console.warn('v36',e)}return r})}}
+// 아스테리온·오르벨 등 2-3·2-4 지역 보스 발밑 고리(마법진)는 푸른색(대륙 보스는 그대로)
+const v36Ice=m=>m&&m.kind==='b'&&m.bi!==2&&world&&!world.town&&(world.r===6||world.r===7);
+{const _a=auraOf;auraOf=function(m){return v36Ice(m)?'#62c8ff':_a.apply(this,arguments)}}
+let v36Circ=null;function v36Circle(m,a){if(!v36Ice(m)||!a||!a.im||!a.im.complete||!a.im.width)return a;
+  if(!v36Circ||v36Circ.src!==a.im){const c=document.createElement('canvas');c.width=a.im.width;c.height=a.im.height;const x=c.getContext('2d');x.drawImage(a.im,0,0);
+    try{const d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){if(!p[i+3])continue;const [H,S,L]=v36Hsl(p[i],p[i+1],p[i+2]);if(S<.1)continue;const o=v36Rgb(.56,Math.max(S,.6),L);p[i]=o[0];p[i+1]=o[1];p[i+2]=o[2]}x.putImageData(d,0,0)}catch(e){return a}
+    c.complete=true;v36Circ={src:a.im,v:Object.assign({},a,{im:c})}}return v36Circ.v}
+// PW판 보스 발밑 그림(bc·ba): 푸른 사본을 한 번 만들어 쓴다
+function v36K(k,m){if(!v36Ice(m)||!IMG[k])return k;const ki=k+'_i36';if(IMG[ki])return ki;const src=IMG[k];if(!src.width)return k;
+  const c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d');x.drawImage(src,0,0);
+  try{const d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){if(!p[i+3])continue;const [H,S,L]=v36Hsl(p[i],p[i+1],p[i+2]);if(S<.15)continue;const o=v36Rgb(.57,Math.max(S,.6),L);p[i]=o[0];p[i+1]=o[1];p[i+2]=o[2]}x.putImageData(d,0,0)}catch(e){return k}
+  IMG[ki]=c;return ki}
 </script>
 <script>
 // 자동 생성(tools/pw_pack.py). Pixelwright 무료 팩 그림: 게임 안에서만 쓰기, 파일 재배포·AI 학습 금지
@@ -5165,9 +5236,10 @@ function pwImg(c,key,x,y,s,ax,ay){const im=IMG[key];if(!im)return false;c.imageS
 function skinMob(c,m,sz,au){const ch=PW_BY_KEY[m.e];if(!ch)return false;const k=pwMobK(m),t=PT(),fy=m.y+sz*.42,BG=PW_BIG[m.e],bw=BG?pwBigW(BG,pwBigFieldS(m)):ch.idle.cw*k,bh=BG?pwBigH(BG,pwBigFieldS(m)):ch._h*k;
   const gx=typeof isGalaxy==='function'&&isGalaxy(m); // v22 C1: 은하수 오라를 쓰는 대륙 보스는 해골 표지판·갈라진 땅·고리·입자를 빼요
   if(m.kind==='b'&&!gx){const b=m.bi,s=(b===2?3:2)*FIELD_BOSS_X,ph=(m.x%13)*.1;
-    pwImg(c,'bc'+b,m.x,fy,s,.5,.55);
-    if(!pwImg(c,'ba'+b+'_'+(Math.floor((t+ph)/.15)%4),m.x,fy,s,.5,.5)){c.fillStyle='rgba(0,0,0,.38)';c.beginPath();c.ellipse(m.x,fy,30*s,9*s,0,0,6.283);c.fill()}
-    const d=dist(m,hero);if(d<170){const a=PWFX.summon_circle_violet;if(a&&a.im.complete){const fr=Math.floor(t*a.fps)%a.n;c.globalAlpha=Math.min(1,(170-d)/80)*.7; // 아주 가까우면 소환진
+    const vk=k=>typeof v36K==='function'?v36K(k,m):k; // v36: 2-3·2-4 지역 보스 발밑은 푸른 마법진
+    pwImg(c,vk('bc'+b),m.x,fy,s,.5,.55);
+    if(!pwImg(c,vk('ba'+b+'_'+(Math.floor((t+ph)/.15)%4)),m.x,fy,s,.5,.5)){c.fillStyle='rgba(0,0,0,.38)';c.beginPath();c.ellipse(m.x,fy,30*s,9*s,0,0,6.283);c.fill()}
+    const d=dist(m,hero);if(d<170){let a=PWFX.summon_circle_violet;if(typeof v36Circle==="function")a=v36Circle(m,a);if(a&&a.im.complete){const fr=Math.floor(t*a.fps)%a.n;c.globalAlpha=Math.min(1,(170-d)/80)*.7; // 아주 가까우면 소환진
       c.drawImage(a.im,fr*a.w,0,a.w,a.h,m.x-a.px*3,fy-a.py*3*.5,a.w*3,a.h*3*.5);c.globalAlpha=1}}
     if(b===2){const f=Math.floor(t/.4)%2;pwImg(c,'bw_'+f,m.x-bw*.55,fy+6,2,.5,1)}}
   const r=BG?pwBigDraw(c,BG,m.x,fy,pwBigFieldS(m),t+(m.x%7)*.37,{}):pwFrame(c,ch,'idle','left',pwLoop(ch,'idle','left',t+(m.x%7)*.37),m.x,fy,k,m.kind==='b'?null:au);
@@ -5176,7 +5248,7 @@ function skinMob(c,m,sz,au){const ch=PW_BY_KEY[m.e];if(!ch)return false;const k=
   return r}
 // 보스 이름표: bn{t} 틀 안에 이름과 레벨. 길면 _l + _m 반복 + _r, 위에 _top
 function skinLabel(m){if(m.kind!=='b'||!PW_BY_KEY[m.e]||!IMG['bn'+m.bi]||(typeof isGalaxy==='function'&&isGalaxy(m)))return false;const b=m.bi,y=skinTop(m)-26,[,pc]=predict(m);
-  const txt=`${monTitle(m)}  ${BOSS_ROLE[b]} Lv.${fmt(m.tier)}`;ctx.font='bold 11px "Noto Sans KR",sans-serif';const tw=ctx.measureText(txt).width;
+  const txt=`${monTitle(m)}  ${BOSS_ROLE[b]} Lv.${fmt(lvShow(m.tier))}`;ctx.font='bold 11px "Noto Sans KR",sans-serif';const tw=ctx.measureText(txt).width;
   let w=256;if(tw<=200)pwImg(ctx,'bn'+b,m.x,y,1,.5,.5);else{const L=IMG['bn'+b+'_l'],M=IMG['bn'+b+'_m'],R=IMG['bn'+b+'_r'];const mid=Math.ceil((tw+48-L.width-R.width+56)/M.width);w=L.width+R.width+mid*M.width;
     let x=Math.round(m.x-w/2),yy=Math.round(y-20);ctx.drawImage(L,x,yy);x+=L.width;for(let i=0;i<mid;i++){ctx.drawImage(M,x,yy);x+=M.width}ctx.drawImage(R,x,yy);pwImg(ctx,'bn'+b+'_top',m.x,yy,1,.5,.7)}
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=3;ctx.strokeStyle='#000';ctx.strokeText(txt,m.x,y+1);ctx.fillStyle=b===2?'#e7b8ff':b===1?'#ffb0a0':'#ffd890';ctx.fillText(txt,m.x,y+1);return true}
@@ -5477,6 +5549,22 @@ function skinMiniCol(R){const a=ZONES[R].ak;if(R>3&&a!==20)return null;return a?
 // v18.2 1대륙 아이템 아이콘(픽셀랩 32px, ITEMS 번호 0~70). 그림 없는 아이템은 예전 부위 아이콘 그대로
 for(const i in PWB.items)SPRITES['ic'+i]=PWB.items[i];
 for(const k in PWB.town)SPRITES['tw_'+k]=PWB.town[k]; // v19c 마을 그림(world.js·town.js가 tw_ 키를 먼저 찾는다)
+</script><script>
+// v36(총괄): 하린 코드 그림 몹을 원래 도트(PixelLab/Pixelwright) 그림으로, 2대륙 어긋난 몹은 얼음 왕국 몹으로. 색만 바꿀 때는 원래 그림에서 물들인다(명암은 그대로)
+// 표: game-prototype/v36/plan.json. 옛 이름으로 찾아서 이름과 그림을 바꾼다(드롭 아이템·도감 번호는 그대로)
+(function(){if(typeof PW_BIG==='undefined')return;
+const V36_M=[[3, "역병 쥐", "역병 늑대", "pl1m3", "p"], [3, "웃는 인형", "역병 버섯 무리", "pl9m1", ""], [3, "녹는 촛불 요괴", "썩은 버섯지기", "pl9m5", "p"], [4, "눈보라 정령", "눈보라 정령", "pm13m4", ""], [5, "서리 오우거", "서리 오우거", "pl1m2", "i"], [5, "눈보라 유령", "눈보라 유령", "pl5m1", ""], [5, "서리 살쾡이", "서리 살쾡이", "pm14m0", "i"], [5, "성벽 해골 궁수", "얼어붙은 해골 궁수", "pp5m3", "i"], [5, "성문 미노 병사", "서리 미노 병사", "pp14m3", "i"], [6, "녹슨 갑옷", "얼어붙은 갑옷", "pp7m0", "i"], [6, "저주받은 시녀", "얼어붙은 시녀", "pl7m3", ""], [6, "망령 기사", "서리 망령 기사", "pl5m5", ""], [6, "거울 유령", "얼음 거울 유령", "pm14m2", "i"], [6, "흡혈 귀족", "서리성 근위병", "pl11m5", ""], [6, "미궁 미믹", "얼음 결정 수호체", "pm17m2", ""], [7, "왕좌의 까마귀", "왕좌의 서리 정령", "pm17m3", ""], [7, "몰락한 광대", "얼음 처형인", "pl7m0", "i"], [7, "그림자 대신", "얼어붙은 대신", "pp7m4", "i"], [7, "왕실 키메라", "서리 키메라", "pl7m5", "i"], [7, "감시자", "서리 왕실 기사", "pl7m2", "i"], [7, "그림자 암살자", "왕실 백곰", "pl4m3", ""], [12, "화산 고슴도치", "화산 불개", "pl6m1", ""], [13, "화산재 까마귀", "화산재 불새", "pm17m4", "a"], [13, "재 골렘", "재 골렘", "pm17m5", "a"], [13, "잿불 사슴", "잿불 사슴", "pm17m3", "f"], [13, "불티 요정", "불티 요정", "pm17m0", "f"], [14, "지옥불 정령", "지옥불 정령", "pm16m4", "f"], [14, "용암 해마", "용암 비룡", "pm16m0", "f"], [18, "그림자 슬라임", "그림자 슬라임", "pm18m0", ""], [18, "그림자 정령", "그림자 정령", "pm18m5", ""], [18, "타락한 성기사", "타락한 성기사", "pp19m4", "d"]],V36_B=[[6, 0, "nb16mid", "i"], [7, 0, "nbc4", "i"], [15, 0, "nb5mid", ""], [15, 1, "nb5boss", "f"]];
+const MODE={f:[.03,.5,.02],i:[.56,.4,.06],p:[.27,.4,0],a:[.06,.1,-.04],g:[.55,.18,.12],d:[.74,.3,-.12]};
+const tf=t=>{const [hs,sm,la]=MODE[t];return (p,q)=>{const r=p[q]/255,g=p[q+1]/255,b=p[q+2]/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b);let l=(mx+mn)/2,s=0;const dd=mx-mn;if(dd>1e-4)s=l>.5?dd/(2-mx-mn):dd/(mx+mn);
+  s=t==='a'||t==='g'?sm:Math.max(sm,Math.min(1,s*1.1));l=Math.max(0,Math.min(1,l+la));const Q=l<.5?l*(1+s):l+s-l*s,P=2*l-Q,f=u=>{u=(u%1+1)%1;return u<1/6?P+(Q-P)*6*u:u<.5?Q:u<2/3?P+(Q-P)*(2/3-u)*6:P};
+  p[q]=f(hs+1/3)*255;p[q+1]=f(hs)*255;p[q+2]=f(hs-1/3)*255}};
+const art=(src,t)=>{const S0=PW_BIG[src];if(!S0||S0.kind!=='st')return null;if(!t)return src;const n='v36_'+src+'_'+t;if(PW_BIG[n])return n;
+  const B={kind:'st',A:S0.A,im:{complete:false}};PW_BIG[n]=B;PW_BY_KEY[n]=Object.assign({},PW_BY_KEY[src]);SPRITES[n]=SPRITES[src];
+  const go=()=>{try{B.im=pwRecolor(S0.im,tf(t));const u=B.im.toDataURL();SPRITES[n]=u;PW_BY_KEY[n]._still=u;if(typeof IMG!=='undefined'){const im=new Image();im.src=u;IMG[n]=im}}catch(e){B.im=S0.im}};
+  if(S0.im.complete&&S0.im.naturalWidth)go();else S0.im.addEventListener('load',go);return n};
+for(const [R,on,nn,src,t] of V36_M){const Z=ZONES[R];const m=Z&&Z.mons.find(x=>x[0]===on);const k=art(src,t);if(!m||!k)continue;m[0]=nn;m[2]=k}
+for(const [R,bi,src,t] of V36_B){const Z=ZONES[R],k=art(src,t);if(!Z||!k)continue;if(bi===2)Z.cbk=[k];else{Z.bk=Z.bk||[];Z.bk[bi]=k}}
+})();
 </script><script>
 // 게임 루프와 시작
 'use strict';
