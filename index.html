@@ -5208,9 +5208,9 @@ tabEquip22=function(){let h=base.apply(this,arguments);if(!eqSel)return h;const 
 // 시안 game-prototype/v37/presets.html. 스탯 4개(공격·체력·민첩·행운)는 원래 있던 S.sp를 그대로 쓰고, 자동으로 찍는 비율만 고른다
 'use strict';
 const SP37_K=['atk','hp','agi','luk'],SP37_CAP={agi:600,luk:500}; // 민첩 600(더블 히트 끝), 행운 500(드랍률 끝)을 넘으면 그 스탯엔 안 찍는다
-function sp37(){if(!Array.isArray(S.spPre)||S.spPre.length!==6)S.spPre=[0,1,2,3,4,5].map(i=>({n:'프리셋 '+(i+1),r:[25,25,25,25]}));
-  for(let i=0;i<6;i++){const p=S.spPre[i]||{};let r=Array.isArray(p.r)&&p.r.length===4?p.r.map(v=>Math.max(0,Math.min(100,Math.round((+v||0)/5)*5))):[25,25,25,25];
-    if(r.reduce((a,b)=>a+b,0)!==100)r=[25,25,25,25];S.spPre[i]={n:String(p.n||('프리셋 '+(i+1))).slice(0,8),r}}
+function sp37(){if(!Array.isArray(S.spPre)||S.spPre.length!==6)S.spPre=[0,1,2,3,4,5].map(i=>({n:'프리셋 '+(i+1),r:[40,20,20,20]}));
+  for(let i=0;i<6;i++){const p=S.spPre[i]||{};let r=Array.isArray(p.r)&&p.r.length===4?p.r.map(v=>Math.max(0,Math.min(100,Math.round((+v||0)/5)*5))):[40,20,20,20];
+    if(r.reduce((a,b)=>a+b,0)!==100)r=[40,20,20,20];if(!S.sp37v&&r.join()==='25,25,25,25')r=[40,20,20,20];S.spPre[i]={n:String(p.n||('프리셋 '+(i+1))).slice(0,8),r}}S.sp37v=1;
   if(!(S.spSel>=0&&S.spSel<6))S.spSel=0;return S.spPre[S.spSel]}
 // 비율대로 나누기: 지금까지 찍은 것 + 남은 포인트를 합친 총량에서 각 스탯이 받아야 할 몫에 가장 모자란 스탯부터 하나씩(끝수는 다음 레벨에 자연히 채워진다)
 autoDistribute=function(){const f=freePts();if(f<=0)return 0;const P=sp37(),sp=S.sp;let tot=SP37_K.reduce((a,k)=>a+(sp[k]||0),0),n=0;
@@ -5277,6 +5277,7 @@ document.addEventListener('change',e=>{const t=e.target;if(t.id==='sp37in'||t.id
 {const st=document.createElement('style');st.textContent=`.p37s{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:6px}.p37s button{padding:5px 1px;font-size:10.5px;line-height:1.2;min-width:0;overflow:hidden}.p37s button b{display:block;font-size:14px}.p37s button span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.p37s button.on{border-color:var(--accent);color:var(--accent)}
 .p37name{display:flex;gap:6px;align-items:center;margin-bottom:8px}.p37name input{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--line,#3a3448);border-radius:8px;color:var(--text);font:inherit;font-size:16px;padding:6px 10px}.p37name span{font-size:11px;color:var(--dim);white-space:nowrap}
 .p37c{display:flex;align-items:center;gap:4px}.p37c button{width:38px;height:34px;padding:0;font-size:17px}.p37c b{min-width:44px;text-align:center}.p37bar{height:5px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden;margin-top:6px}.p37bar i{display:block;height:100%}
+[data-eq37a]:disabled{opacity:.4;filter:grayscale(1)}
 .p37chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);margin-bottom:8px}`;document.head.appendChild(st)}
 </script>
 <script>
