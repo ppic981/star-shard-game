@@ -4811,7 +4811,25 @@ const L33_LINES={2:{chief:['해시계 마을에 잘 왔소. 해시계 바늘이 
   shop:['바람 따라 왔어요! 물약이랑 도감에 올린 장비를 D급으로 팔아요.'],smith:['수정은 빛을 품어야 단단해져요. 강화·파쇄·합성은 맡겨 주세요.','같은 장비 셋이면 한 등급 위로 합쳐 드려요.'],
   sage:['구름 학자 노엘이에요. 몬스터 기록은 여기 다 있어요.','도감 칸이 늘수록 영원히 강해져요.'],market:['바람에 날아가기 전에 팔아요. 안 쓰는 장비는 골드로 바꿔 드려요.']}};
 const L33_LABEL={chief:'촌장 집',smith:'대장간',shop:'잡화점',sage:'학자의 서재',market:'시장'};
-function l33Build(c){const J=L33J[c],p='t'+(c+1)+'_',W=23,Hm=18,PT=4,PB=5,H=Hm+PT+PB,OY=PT*T,g=new Uint8Array(W*H).fill(1);
+// v37: 3~5대륙 마을도 1대륙과 같은 34×30(안쪽 34×21)으로 넓힌다. 위치만 늘리고(그림 크기 그대로) 이어진 줄(성벽·테라스·용암·사슬)은
+// 원래 간격으로 다시 깔아 빈틈이 없게, 줄에 붙은 다리·계단·성문·섬은 줄과의 높이 차이를 그대로 둔다. 5대륙 다리는 가운데 섬 기준 거리 그대로
+const L33W={};
+function l33Wide(c){if(L33W[c])return L33W[c];const J=L33J[c],W0=23,H0=18,W=34,Hm=21,sx=W/W0,sy=Hm/H0,cx0=W0*T/2,cxN=W*T/2,X=x=>Math.round(cxN+(x-cx0)*sx),Y=y=>Math.round(y*sy);
+  const SER=/_w_(terrace|wall_h|lava|chain)$/,rows={};for(const o of J.obj)if(SER.test(o[0]))(rows[o[0]+'@'+o[2]]=rows[o[0]+'@'+o[2]]||[]).push(o);
+  const rowYs=Object.values(rows).map(L=>L[0][2]),obj=[];
+  for(const L of Object.values(rows)){const xs=L.map(o=>o[1]).sort((a,b)=>a-b),d=Math.min(...xs.slice(1).map((x,i)=>x-xs[i])),lf=xs.filter(x=>x<cx0),rt=xs.filter(x=>x>=cx0),o0=L[0],y=Y(o0[2]),sy0=o0[4]!=null?Y(o0[4]):null;
+    const add=x=>{const n=o0.slice();n[1]=x;n[2]=y;if(sy0!=null)n[4]=sy0;obj.push(n)};
+    if(lf.length)for(let x=cxN-(cx0-Math.max(...lf));x>-d/2;x-=d)add(x);if(rt.length)for(let x=cxN+(Math.min(...rt)-cx0);x<W*T+d/2;x+=d)add(x)}
+  const isle=J.obj.find(o=>/_w_isle$/.test(o[0]));
+  const pos=(x,y)=>{let ny=Y(y);for(const ry of rowYs)if(Math.abs(y-ry)<60){ny=Y(ry)+(y-ry);break}return[X(x),ny]};
+  for(const o of J.obj){if(SER.test(o[0]))continue;const n=o.slice();let [x,y]=pos(o[1],o[2]);
+    if(isle&&o!==isle&&/_w_bridge_h/.test(o[0])){x=X(isle[1])+(o[1]-isle[1]);y=Y(isle[2])+(o[2]-isle[2])}
+    n[1]=x;n[2]=y;if(n[4]!=null)n[4]=n[4]-o[2]+y;obj.push(n)}
+  const path=[],ps=new Set();for(const [x,y] of J.path){const x0=Math.floor(X(x*T)/T),x1=Math.floor((X((x+1)*T)-1)/T),y0=Math.floor(Y(y*T)/T),y1=Math.max(y0,Math.floor((Y((y+1)*T)-1)/T));
+    for(let yy=y0;yy<=y1;yy++)for(let xx=x0;xx<=x1;xx++){const k=xx+','+yy;if(!ps.has(k)){ps.add(k);path.push([xx,yy])}}}
+  const sc=L=>L.map(q=>{const n=q.slice(),[x,y]=pos(q[1],q[2]);n[1]=x;n[2]=y;return n});
+  return L33W[c]=Object.assign({},J,{obj,path,npc:sc(J.npc),adv:sc(J.adv),W,Hm})}
+function l33Build(c){const J=l33Wide(c),p='t'+(c+1)+'_',W=J.W,Hm=J.Hm,PT=4,PB=5,H=Hm+PT+PB,OY=PT*T,g=new Uint8Array(W*H).fill(1);
   for(let y=0;y<Hm;y++)for(let x=0;x<W;x++)g[(y+PT)*W+x]=0;
   const set=(x,y,v)=>{if(x>=0&&x<W&&y>=-PT&&y<Hm+PB)g[(y+PT)*W+x]=v};
   const rect=(cx,foot,w,h,v)=>{const x0=Math.floor((cx-w/2)/T),x1=Math.floor((cx+w/2-1)/T),y0=Math.floor((foot-h)/T),y1=Math.floor((foot-1)/T);for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)set(x,y,v)};
@@ -5640,7 +5658,7 @@ for(const k in PWB.town)SPRITES['tw_'+k]=PWB.town[k]; // v19c 마을 그림(worl
 // 표: game-prototype/v36/plan.json. 옛 이름으로 찾아서 이름과 그림을 바꾼다(드롭 아이템·도감 번호는 그대로)
 (function(){if(typeof PW_BIG==='undefined')return;
 const V36_M=[[3, "역병 쥐", "역병 늑대", "pl1m3", "p"], [3, "웃는 인형", "역병 버섯 무리", "pl9m1", ""], [3, "녹는 촛불 요괴", "썩은 버섯지기", "pl9m5", "p"], [4, "눈보라 정령", "눈보라 정령", "pm13m4", ""], [5, "서리 오우거", "서리 오우거", "pl1m2", "i"], [5, "눈보라 유령", "눈보라 유령", "pl5m1", ""], [5, "서리 살쾡이", "서리 살쾡이", "pm14m0", "i"], [5, "성벽 해골 궁수", "얼어붙은 해골 궁수", "pp5m3", "i"], [5, "성문 미노 병사", "서리 미노 병사", "pp14m3", "i"], [6, "녹슨 갑옷", "얼어붙은 갑옷", "pp7m0", "i"], [6, "저주받은 시녀", "얼어붙은 시녀", "pl7m3", ""], [6, "망령 기사", "서리 망령 기사", "pl5m5", ""], [6, "거울 유령", "얼음 거울 유령", "pm14m2", "i"], [6, "흡혈 귀족", "서리성 근위병", "pl11m5", ""], [6, "미궁 미믹", "얼음 결정 수호체", "pm17m2", ""], [7, "왕좌의 까마귀", "왕좌의 서리 정령", "pm17m3", ""], [7, "몰락한 광대", "얼음 처형인", "pl7m0", "i"], [7, "그림자 대신", "얼어붙은 대신", "pp7m4", "i"], [7, "왕실 키메라", "서리 키메라", "pl7m5", "i"], [7, "감시자", "서리 왕실 기사", "pl7m2", "i"], [7, "그림자 암살자", "왕실 백곰", "pl4m3", ""], [12, "화산 고슴도치", "화산 불개", "pl6m1", ""], [13, "화산재 까마귀", "화산재 불새", "pm17m4", "a"], [13, "재 골렘", "재 골렘", "pm17m5", "a"], [13, "잿불 사슴", "잿불 사슴", "pm17m3", "f"], [13, "불티 요정", "불티 요정", "pm17m0", "f"], [14, "지옥불 정령", "지옥불 정령", "pm16m4", "f"], [14, "용암 해마", "용암 비룡", "pm16m0", "f"], [18, "그림자 슬라임", "그림자 슬라임", "pm18m0", ""], [18, "그림자 정령", "그림자 정령", "pm18m5", ""], [18, "타락한 성기사", "타락한 성기사", "pp19m4", "d"]],V36_B=[[6, 0, "nb16mid", "i"], [7, 0, "nbc4", "i"], [15, 0, "nb5mid", ""], [15, 1, "nb5boss", "f"]];
-const MODE={f:[.03,.5,.02],i:[.56,.4,.06],p:[.27,.4,0],a:[.06,.1,-.04],g:[.55,.18,.12],d:[.74,.3,-.12]};
+const MODE={f:[.03,.5,.02],i:[.56,.4,.06],p:[.27,.4,0],a:[.06,.1,-.04],g:[.55,.18,.12],d:[.74,.3,-.12],gr:[.3,.35,0],c:[.72,.45,.06],y:[.13,.5,.04]};
 const tf=t=>{const [hs,sm,la]=MODE[t];return (p,q)=>{const r=p[q]/255,g=p[q+1]/255,b=p[q+2]/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b);let l=(mx+mn)/2,s=0;const dd=mx-mn;if(dd>1e-4)s=l>.5?dd/(2-mx-mn):dd/(mx+mn);
   s=t==='a'||t==='g'?sm:Math.max(sm,Math.min(1,s*1.1));l=Math.max(0,Math.min(1,l+la));const Q=l<.5?l*(1+s):l+s-l*s,P=2*l-Q,f=u=>{u=(u%1+1)%1;return u<1/6?P+(Q-P)*6*u:u<.5?Q:u<2/3?P+(Q-P)*(2/3-u)*6:P};
   p[q]=f(hs+1/3)*255;p[q+1]=f(hs)*255;p[q+2]=f(hs-1/3)*255}};
@@ -5659,6 +5677,11 @@ if(typeof PWB!=='undefined'&&PWB.items&&typeof Z33_MAP!=='undefined'&&Z33_MAP.ci
 // 2대륙에서 이름을 얼음 몹에 맞춘 아이템은 아이콘도 얼음빛으로 물들인다(모양은 그대로)
 {const tI=tf('i');for(const [ci] of V36_IT){if(ci<88||ci>141)continue;const k='ic'+ci,src=SPRITES[k];if(!src)continue;const im=new Image();
   im.onload=()=>{try{const cv=pwRecolor(im,tI);SPRITES[k]=cv.toDataURL();if(typeof IMG!=='undefined')IMG[k]=cv}catch(e){}};im.src=src}}
+// v37b(사용자 2026-11-29): 전용 그림이 없는 아이템 144개는 같은 부위의 다른 아이템 그림을 지역 색으로 물들여 임시로 쓴다
+// 목록·원본은 game/design/픽셀랩-다시뽑기-144.md (픽셀랩 다시 결제하면 이 목록으로 새로 뽑아 바꾼다)
+const V37_IC=[[8,198,"gr"],[9,183,"gr"],[53,166,"p"],[54,39,"p"],[55,35,"p"],[56,246,"p"],[57,200,"p"],[58,260,"p"],[59,192,"p"],[60,214,"p"],[61,152,"p"],[62,12,"p"],[63,209,"p"],[64,244,"p"],[65,221,"p"],[66,128,"p"],[67,148,"p"],[81,93,"i"],[82,254,"i"],[96,16,"i"],[97,184,"i"],[98,83,"i"],[99,170,"i"],[100,169,"i"],[101,188,"i"],[102,40,"i"],[103,247,"i"],[104,195,"i"],[111,164,"i"],[112,199,"i"],[115,47,"i"],[116,226,"i"],[117,259,"i"],[118,29,"i"],[119,71,"i"],[120,186,"i"],[121,161,"i"],[132,124,"i"],[133,87,"i"],[134,217,"i"],[135,232,"i"],[223,160,"f"],[224,28,"f"],[234,114,"a"],[235,203,"a"],[236,46,"a"],[237,122,"a"],[238,23,"a"],[239,181,"a"],[240,7,"a"],[241,86,"a"],[242,176,"a"],[243,222,"a"],[255,177,"f"],[256,276,"f"],[257,172,"f"],[258,74,"f"],[261,196,"f"],[262,75,"f"],[263,187,"f"],[266,69,"f"],[267,145,"f"],[268,185,"f"],[269,229,"f"],[270,27,"f"],[271,10,"f"],[272,30,"f"],[273,84,"f"],[274,225,"f"],[275,22,"f"],[281,212,"f"],[282,165,"f"],[283,19,"f"],[284,91,"c"],[285,231,"c"],[286,155,"c"],[287,49,"c"],[288,41,"c"],[289,149,"c"],[290,51,"c"],[291,194,"c"],[292,33,"c"],[293,1,"c"],[294,13,"c"],[295,89,"c"],[296,95,"c"],[297,78,"c"],[298,228,"c"],[299,182,"c"],[300,168,"c"],[301,88,"g"],[302,202,"g"],[303,2,"g"],[304,206,"g"],[305,80,"g"],[306,250,"g"],[307,43,"g"],[308,167,"g"],[309,201,"g"],[310,233,"g"],[311,5,"g"],[312,106,"g"],[313,159,"g"],[314,94,"g"],[315,253,"g"],[316,216,"g"],[317,36,"g"],[318,169,"d"],[319,25,"d"],[320,141,"d"],[321,252,"d"],[322,6,"d"],[323,140,"d"],[324,180,"d"],[325,24,"d"],[326,245,"d"],[327,163,"d"],[328,208,"d"],[329,162,"d"],[330,251,"d"],[331,0,"d"],[332,105,"d"],[333,193,"d"],[334,79,"d"],[335,205,"y"],[336,76,"y"],[337,210,"y"],[338,175,"y"],[339,166,"y"],[340,227,"y"],[341,179,"y"],[342,17,"y"],[343,42,"y"],[344,144,"y"],[345,131,"y"],[346,158,"y"],[347,204,"y"],[348,113,"y"],[349,207,"y"],[350,279,"y"],[351,174,"y"],[352,52,"y"],[353,34,"y"],[354,178,"y"]];
+for(const [ci,dn,m] of V37_IC){const src=SPRITES['ic'+dn];if(!src||SPRITES['ic'+ci])continue;const k='ic'+ci;SPRITES[k]=src;if(!m||!MODE[m])continue;const im=new Image(),fn=tf(m);
+  im.onload=()=>{try{const cv=pwRecolor(im,fn);SPRITES[k]=cv.toDataURL();if(typeof IMG!=='undefined')IMG[k]=cv}catch(e){}};im.src=src}
 })();
 </script><script>
 // 게임 루프와 시작
