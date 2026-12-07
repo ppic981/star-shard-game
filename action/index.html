@@ -276,7 +276,7 @@ function hitMob(m, mult, kind, opt){
   if (crit && kind!=='dot') d *= 1.8;
   if (m.boss && m.groggy > 0) d *= 1.5;
   d = Math.max(1, Math.round(d));
-  m.hp -= d; m.flash = .12; m.aggro = true;
+  m.hp -= d; m.flash = .12; m.hT = .14; m.aggro = true;
   dmgText(m.x, m.y - m.r*1.6, d, kind==='dot' ? 'normal' : crit ? 'crit' : kind==='skill' ? 'skill' : 'normal');
   if (kind !== 'dot'){
     burst(m.x, m.y - m.r*.5, crit ? '#ffe14a' : '#ffffff', crit?10:5, 160, 3);
@@ -295,6 +295,11 @@ function groggy(m){
   showBanner(m.B.name, '그로기!', '#7ff0ff', 1400); G.shake = 10; G.hitstop = .12;
   burst(m.x, m.y - m.r, '#7ff0ff', 30, 260, 4);
 }
+function animTick(m, dt){ if (m.wa > 0) m.wa -= dt; if (m.sa > 0) m.sa -= dt; if (m.hT > 0) m.hT -= dt; }
+function windUp(m, t, a){ m.wa = m.wd = t; m.aa = a; m.sa = 0; }
+function strike(m, t){ m.wa = 0; m.sa = m.sd = t; }
+const WHITE = new Map();
+function whiteOf(img){ let c = WHITE.get(img); if (!c){ c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img,0,0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0,0,c.width,c.height); WHITE.set(img, c); } return c; }
 function killMob(m){
   m.dead = m.boss ? 99999 : 6 + rnd(0,2); m.hp = 0;
   const h = G.hero;
@@ -493,7 +498,7 @@ function updateMobs(dt){
   const h = G.hero;
   for (const m of G.mobs){
     if (m.dead){ m.dead -= dt; if (m.dead <= 0){ m.dead = 0; m.hp = m.mhp; m.x = m.hx; m.y = m.hy; m.st = 'idle'; m.aggro = false; burst(m.x, m.y-10, '#b8ffb0', 10, 100, 2); } continue; }
-    m.flash -= dt; m.bob += dt; m.slow -= dt;
+    m.flash -= dt; m.bob += dt; m.slow -= dt; animTick(m, dt);
     if (m.dot > 0){ m.dot -= dt; m.dotT += dt; if (m.dotT > .5){ m.dotT = 0; hitMob(m, .3, 'dot'); if (m.dead) continue; } }
     const M = m.M, d = dist(m, h), spd = M.spd * (m.slow > 0 ? .5 : 1);
     if (!m.aggro && d < 230 && h.dead <= 0) m.aggro = true;
@@ -507,17 +512,20 @@ function updateMobs(dt){
       if (m.st === 'idle' || m.st === 'chase'){
         m.st = 'chase';
         if (M.ai === 'shoot'){ const want = d > 200 ? 1 : d < 140 ? -1 : 0; vx = Math.cos(a)*spd*want; vy = Math.sin(a)*spd*want; vx += Math.cos(a+Math.PI/2)*spd*.5*Math.sin(m.bob*1.5); vy += Math.sin(a+Math.PI/2)*spd*.5*Math.sin(m.bob*1.5);
-          if (m.t <= 0 && d < 300){ m.st = 'wind'; m.t = .45; } }
+          if (m.t <= 0 && d < 300){ m.st = 'wind'; m.t = .45; windUp(m, .45, a); } }
         else if (M.ai === 'web'){ vx = Math.cos(a)*spd; vy = Math.sin(a)*spd; if (d < 70){ vx = vy = 0; }
           if (m.t <= 0 && d < 260){ m.t = 3.2; G.zones.push({shape:'circle', x:h.x, y:h.y, r:46, t:0, dur:.9, owner:m, dmg:M.atk*.6, slow:2.2, col:'#e8e8e8'}); } }
         else { if (d > 34 + m.r) { vx = Math.cos(a)*spd; vy = Math.sin(a)*spd; } }
-        if ((M.ai === 'charge') && m.t <= 0 && d < 220 && d > 60){ m.st = 'wind'; m.t = .55; m.ca = a; G.zones.push({shape:'rect', x:m.x, y:m.y, a, w:m.r*2, len:240, t:0, dur:.55, owner:m, dmg:0, col:'#ff5555', vis:1}); }
-        if (M.ai === 'hop' && m.t <= 0 && d < 120){ m.st = 'wind'; m.t = .4; m.ca = a; }
-        if (M.ai === 'slam' && m.t <= 0 && d < 140){ m.st = 'wind'; m.t = .8; G.zones.push({shape:'circle', x:m.x, y:m.y, r:120, t:0, dur:.8, owner:m, dmg:M.atk*1.6, col:'#ff5555'}); }
+        if ((M.ai === 'charge') && m.t <= 0 && d < 220 && d > 60){ m.st = 'wind'; m.t = .55; m.ca = a; windUp(m, .55, a); G.zones.push({shape:'rect', x:m.x, y:m.y, a, w:m.r*2, len:240, t:0, dur:.55, owner:m, dmg:0, col:'#ff5555', vis:1}); }
+        if (M.ai === 'hop' && m.t <= 0 && d < 120){ m.st = 'wind'; m.t = .4; m.ca = a; windUp(m, .4, a); }
+        if (M.ai === 'slam' && m.t <= 0 && d < 140){ m.st = 'wind'; m.t = .8; windUp(m, .8, a); G.zones.push({shape:'circle', x:m.x, y:m.y, r:120, t:0, dur:.8, owner:m, dmg:M.atk*1.6, col:'#ff5555'}); }
         // contact
-        if (d < m.r + h.r + 4 && (m.ct||0) <= 0){ if (hurtHero(M.atk, m)) m.ct = .9; }
+        if (m.st === 'chase' && M.ai !== 'shoot' && d < m.r + h.r + 16 && (m.ct||0) <= 0){ m.st = 'bite'; m.t = .36; m.ct = 1.2; windUp(m, .36, a); }
+      } else if (m.st === 'bite'){
+        if (m.t <= 0){ strike(m, .22); if (d < m.r + h.r + 26) hurtHero(M.atk, m); m.st = 'chase'; }
       } else if (m.st === 'wind'){
         if (m.t <= 0){
+          strike(m, M.ai==='charge' ? .3 : M.ai==='hop' ? .28 : M.ai==='shoot' ? .2 : .3);
           if (M.ai === 'charge'){ m.st = 'lunge'; m.t = .3; m.lv = {x:Math.cos(m.ca)*780, y:Math.sin(m.ca)*780}; }
           else if (M.ai === 'hop'){ m.st = 'lunge'; m.t = .28; m.lv = {x:Math.cos(m.ca)*380, y:Math.sin(m.ca)*380}; }
           else if (M.ai === 'shoot'){ G.proj.push({x:m.x, y:m.y-24, vx:Math.cos(a)*230, vy:Math.sin(a)*230, a, t:0, from:'mob', r:6, dmg:M.atk, col:'#ffd23a', kind:'sting', life:1.8, hit:new Set()}); m.st = 'chase'; m.t = rnd(1.8,2.6); }
@@ -580,7 +588,7 @@ function updateBosses(dt){
   const h = G.hero;
   for (const b of G.bosses){
     if (b.dead) continue;
-    b.flash -= dt; b.bob += dt; b.slow -= dt;
+    b.flash -= dt; b.bob += dt; b.slow -= dt; animTick(b, dt);
     if (b.dot > 0){ b.dot -= dt; b.dotT += dt; if (b.dotT > .5){ b.dotT = 0; hitMob(b, .3, 'dot'); if (b.dead) continue; } }
     if (b.enter > 0){ b.enter -= dt; continue; }
     const hpR = b.hp / b.mhp;
@@ -594,6 +602,7 @@ function updateBosses(dt){
       const pats = bossPatterns(b).filter(p => !p.min || hpR < p.min);
       let tot = pats.reduce((s,p)=>s+p.w,0), r = Math.random()*tot, p = pats[0];
       for (const q of pats){ r -= q.w; if (r <= 0){ p = q; break; } }
+      windUp(b, .55, angTo(b, h));
       b.pt = p.run() + rnd(.3,.8);
       G.fx.push({k:'bossskill', text:p.n, t:0, d:1.3});
       if (Math.random() < .3) bubble(b, b.B.lines[1 + Math.floor(Math.random()*2)]);
@@ -619,6 +628,7 @@ function updateZones(dt){
       z.done = true;
       if (z.friendly){ z.fire && z.fire(); continue; }
       if (z.owner && (z.owner.dead || z.owner.groggy > 0) && !z.vis) continue;
+      if (z.owner && z.owner.boss && z.dmg){ strike(z.owner, .34); G.shake = Math.max(G.shake, 6); G.fx.push({k:'dust', x:z.owner.x, y:z.owner.y, t:0, d:.4}); }
       if (z.onFire) z.onFire();
       if (z.dmg && inZone(z, G.hero)){ if (hurtHero(z.dmg, z.owner)){ if (z.slow) G.hero.slow = z.slow; } }
       if (z.dmg){ const col = z.col; if (z.shape==='circle'){ G.fx.push({k:'ring', x:z.x, y:z.y, r:z.r, t:0, d:.3, col, w:8}); burst(z.x, z.y, col, z.big?40:12, z.big?300:160, 3); }
@@ -705,17 +715,28 @@ function drawMob(m){
   if (!m.boss && m.M.fly) yo = -14 + Math.sin(m.bob*6)*4;
   else if (!m.boss && m.type==='slime') yo = -Math.abs(Math.sin(m.bob*4))*5;
   if (m.st === 'lunge' && m.type==='slime') yo -= 16;
-  shadow(m.x, m.y, m.r*1.05);
-  ctx.save();
-  ctx.translate(m.x, m.y + yo);
-  if (m.boss && m.enter > 0){ ctx.globalAlpha = 1 - m.enter/1.6; ctx.translate(0, -m.enter*60); }
+  // 코드 동작: 예비(뒤로 움찔+찌그러짐) → 때리기(앞으로 튀어 나감+늘어남) → 맞으면 찌그러짐+번쩍
+  const big = m.boss ? 1 : 0;
+  let ox = 0, oy = 0, sx = 1, sy = 1;
+  const a = m.aa || 0;
+  if (m.wa > 0 && m.wd){ const p = 1 - m.wa/m.wd, e = Math.sin(Math.min(1,p*1.3)*Math.PI/2);
+    const back = big ? 16 : 7; ox -= Math.cos(a)*back*e; oy -= Math.sin(a)*back*e*.6;
+    sx *= 1 + (big?.1:.14)*e; sy *= 1 - (big?.12:.16)*e;
+    if (big) oy -= 10*e; if (p > .55){ ox += rnd(-1.5,1.5)*(big?2:1); } }
+  if (m.sa > 0 && m.sd){ const q = m.sa/m.sd, e = Math.sin(q*Math.PI*.5);
+    const fwd = big ? 30 : 13; ox += Math.cos(a)*fwd*e; oy += Math.sin(a)*fwd*e*.6;
+    sx *= 1 - (big?.08:.12)*e; sy *= 1 + (big?.1:.16)*e; }
+  if (m.hT > 0){ const e = m.hT/.14; sx *= 1 + .12*e; sy *= 1 - .1*e; }
+  if (m.boss && m.charge){ sx *= .9; sy *= 1.08; }
+  shadow(m.x + ox*.5, m.y, m.r*1.05*(1 + (sx-1)*.6));
   const breathe = m.boss ? 1 + Math.sin(m.bob*2.2)*.02 : 1;
-  ctx.scale(-m.face * breathe, (2 - breathe));
-  if (m.st === 'wind' && !m.boss){ ctx.translate(rnd(-2,2), 0); }
+  const tf = () => { ctx.translate(m.x + ox, m.y + yo + oy); if (m.boss && m.enter > 0) ctx.translate(0, -m.enter*60); ctx.scale(-m.face * breathe * sx, (2 - breathe) * sy); };
+  ctx.save(); tf();
+  if (m.boss && m.enter > 0) ctx.globalAlpha = 1 - m.enter/1.6;
   ctx.drawImage(img, -w/2, -hgt + hgt*.12, w, hgt);
-  if (m.flash > 0){ ctx.globalCompositeOperation = 'source-atop'; }
+  if (m.flash > 0){ ctx.globalAlpha = Math.min(1, m.flash/.12)*.85; ctx.drawImage(whiteOf(img), -w/2, -hgt + hgt*.12, w, hgt); }
+  else if (m.wa > 0 && m.wd && m.wa/m.wd < .35){ ctx.globalAlpha = .35*Math.abs(Math.sin(G.t*30)); ctx.drawImage(whiteOf(img), -w/2, -hgt + hgt*.12, w, hgt); }
   ctx.restore();
-  if (m.flash > 0){ ctx.save(); ctx.globalAlpha = .55; ctx.globalCompositeOperation = 'lighter'; ctx.translate(m.x, m.y+yo); ctx.scale(-m.face,1); ctx.drawImage(img, -w/2, -hgt + hgt*.12, w, hgt); ctx.restore(); }
   if (m.groggy > 0){ ctx.fillStyle = '#7ff0ff'; for (let k=0;k<3;k++){ const a = G.t*4 + k*2.1; ctx.beginPath(); ctx.arc(m.x + Math.cos(a)*30, m.y - hgt*.85 + Math.sin(a)*8, 5, 0, Math.PI*2); ctx.fill(); } }
   if (!m.boss){
     if (m.hp < m.mhp){ const bw = m.r*2.2; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(m.x-bw/2, m.y - hgt*.95 - 6 + yo, bw, 5); ctx.fillStyle = m.M.elite ? '#ff9a3a' : '#ff5050'; ctx.fillRect(m.x-bw/2, m.y - hgt*.95 - 6 + yo, bw*m.hp/m.mhp, 5); }
